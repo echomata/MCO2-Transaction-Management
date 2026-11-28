@@ -1,0 +1,50 @@
+# Dependencies
+node_modules/
+
+# Generated application and build output
+.svelte-kit/
+.output/
+.vercel/
+.netlify/
+build/
+dist/
+.vite/
+.cache/
+*.tsbuildinfo
+
+# Local credentials; commit examples with placeholder values only
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+
+# Runtime logs and local database storage
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+/mysql-data/
+
+# Large/local dataset copies; keep SQL scripts under database/ tracked
+/data/raw/*
+/data/processed/*
+
+# Generated test artifacts; keep curated experiment evidence tracked
+coverage/
+playwright-report/
+test-results/
+
+# Local editor and operating-system files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+
+# Keep package lockfiles tracked for reproducible installations.
