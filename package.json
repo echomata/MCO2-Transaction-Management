@@ -1,0 +1,14 @@
+{
+  "name": "mco2-transaction-management",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --env-file-if-exists=.env --test"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "mysql2": "^3.24.6"
+  }
+}
