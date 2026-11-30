@@ -1,0 +1,410 @@
+<script>
+  import Icon from '#lib/components/Icon.svelte';
+
+  let { data } = $props();
+  let searching = $state(false);
+  let tripDialog;
+  $effect(() => {
+    data;
+    searching = false;
+  });
+  let editing = $state(false);
+  let draft = $state({
+    pickupAt: '',
+    dropoffAt: '',
+    pickupLocation: '',
+    dropoffLocation: '',
+    distance: ''
+  });
+
+  const dateFormat = new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: '2-digit',
+    year: 'numeric',
+    timeZone: 'UTC'
+  });
+  const timeFormat = new Intl.DateTimeFormat('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'UTC'
+  });
+  function asDate(value) {
+    return new Date(value.slice(0, 19).replace(' ', 'T') + 'Z');
+  }
+  function duration(trip) {
+    return (asDate(trip.dropoffAt).getTime() - asDate(trip.pickupAt).getTime()) / 60000;
+  }
+  let averageDistance = $derived(
+    data.trips.length
+      ? (
+          data.trips.reduce((sum, trip) => sum + Number(trip.distance), 0) / data.trips.length
+        ).toFixed(2)
+      : null
+  );
+  let durations = $derived(data.trips.map(duration).filter((value) => value >= 0));
+  let averageDuration = $derived(
+    durations.length
+      ? Math.round(durations.reduce((sum, value) => sum + value, 0) / durations.length)
+      : null
+  );
+  let filterCount = $derived(Object.values(data.filters).filter(Boolean).length);
+
+  function pageHref(page) {
+    const params = new URLSearchParams();
+    for (const [name, value] of Object.entries(data.filters)) if (value) params.set(name, value);
+    params.set('page', String(page));
+    return `/?${params}`;
+  }
+
+  function openTrip(trip = null) {
+    editing = Boolean(trip);
+    draft = trip
+      ? {
+          pickupAt: trip.pickupAt.slice(0, 19).replace(' ', 'T'),
+          dropoffAt: trip.dropoffAt.slice(0, 19).replace(' ', 'T'),
+          pickupLocation: String(trip.pickupLocation),
+          dropoffLocation: String(trip.dropoffLocation),
+          distance: trip.distance
+        }
+      : { pickupAt: '', dropoffAt: '', pickupLocation: '', dropoffLocation: '', distance: '' };
+    tripDialog.showModal();
+  }
+</script>
+
+<svelte:head>
+  <title>Trip browser · Trip Ledger</title>
+  <meta name="description" content="Browse taxi trips by pickup date and location." />
+</svelte:head>
+
+<a class="skip-link" href="#main">Skip to trip browser</a>
+<div class="workspace">
+  <aside class="sidebar">
+    <a class="brand" href="/" aria-label="Trip Ledger home">
+      <span class="brand-mark">T<span>.</span></span><span>
+        trip<span class="brand-light">ledger</span>
+      </span>
+    </a>
+    <div class="sidebar-section">WORKSPACE</div>
+    <nav aria-label="Main navigation">
+      <a class="nav-item active" href="/" aria-current="page">
+        <Icon name="trip" /> Trip browser <span class="nav-dot"></span>
+      </a>
+      <button class="nav-item" onclick={() => openTrip()}>
+        <Icon name="plus" /> New trip <span class="preview-tag">Preview</span>
+      </button>
+    </nav>
+    <div class="sidebar-footer">
+      <span class="footer-symbol">↗</span>
+      <div>MCO2 Project<small>Transaction Management</small></div>
+    </div>
+  </aside>
+
+  <div class="main-column">
+    <header class="topbar">
+      <span>
+        Workspace <span class="breadcrumb-slash">/</span> <strong>Trip browser</strong>
+      </span><span class="workspace-badge"><span></span> Taxi trip records</span>
+    </header>
+    <main id="main">
+      <section class="page-heading" aria-labelledby="page-title">
+        <div>
+          <h1 id="page-title">Trip Browser</h1>
+        </div>
+        <button class="primary-button" onclick={() => openTrip()}>
+          <Icon name="plus" size={18} /> New trip <span class="button-preview">Preview</span>
+        </button>
+      </section>
+
+      <section class="overview" aria-label="Current page summary">
+        <div class="overview-intro">
+          <span class="overview-icon"><Icon name="trip" size={23} /></span>
+          <div>
+            <strong>A snapshot of your results</strong><span>Calculated from this page only</span>
+          </div>
+        </div>
+        <div class="metric">
+          <span>Trips shown</span><strong>{data.trips.length.toString().padStart(2, '0')}</strong>
+        </div>
+        <div class="metric">
+          <span>Average distance</span><strong>{averageDistance ?? '—'} <small>mi</small></strong>
+        </div>
+        <div class="metric">
+          <span>Average duration</span><strong>{averageDuration ?? '—'} <small>min</small></strong>
+        </div>
+      </section>
+
+      <section class="records-panel" aria-labelledby="records-title" aria-busy={searching}>
+        <div class="panel-heading">
+          <div>
+            <h2 id="records-title">
+              All trips <span class="count-badge">{data.trips.length}</span>
+            </h2>
+            <p>Find a trip by its pickup date or location.</p>
+          </div>
+          <span class="read-status">
+            <span class:connected={data.connected}></span>{data.connected
+              ? 'Live records'
+              : 'Awaiting results'}
+          </span>
+        </div>
+        <form class="filters" method="GET" action="/" onsubmit={() => (searching = true)}>
+          <div class="filter-field">
+            <label for="from">Pickup date from</label><input
+              id="from"
+              name="from"
+              type="date"
+              min="1000-01-01"
+              max="9999-12-30"
+              value={data.filters.from}
+            />
+          </div>
+          <div class="filter-field">
+            <label for="to">Pickup date to</label><input
+              id="to"
+              name="to"
+              type="date"
+              min="1000-01-01"
+              max="9999-12-30"
+              value={data.filters.to}
+            />
+          </div>
+          <div class="filter-field">
+            <label for="pickup">Pickup location ID</label><input
+              id="pickup"
+              name="pickup"
+              type="number"
+              min="1"
+              max="2147483647"
+              step="1"
+              placeholder="e.g. 229"
+              value={data.filters.pickup}
+            />
+          </div>
+          <div class="filter-field">
+            <label for="dropoff">Drop-off location ID</label><input
+              id="dropoff"
+              name="dropoff"
+              type="number"
+              min="1"
+              max="2147483647"
+              step="1"
+              placeholder="e.g. 237"
+              value={data.filters.dropoff}
+            />
+          </div>
+          <button class="search-button" type="submit" disabled={searching}>
+            <Icon name="search" size={17} />{searching ? 'Searching…' : 'Search'}
+          </button>
+        </form>
+        <div class="results-toolbar">
+          <span>
+            <Icon name="filter" size={15} />{filterCount
+              ? `${filterCount} active filter${filterCount === 1 ? '' : 's'}`
+              : 'All pickup dates & locations'}{#if filterCount}<a href="/">Clear filters</a>{/if}
+          </span><span>{data.pageSize} trips per page</span>
+        </div>
+
+        {#if data.error}
+          <div class="empty-state error-state" role="alert">
+            <span class="empty-icon"><Icon name="refresh" size={27} /></span>
+            <h3>Let’s try that again</h3>
+            <p>{data.error}</p>
+            <a class="secondary-button" href={data.error.includes('Page must') ? '/' : pageHref(1)}>
+              Try again
+            </a>
+          </div>
+        {:else if data.trips.length === 0}
+          <div class="empty-state">
+            <span class="empty-icon"><Icon name="search" size={27} /></span>
+            <h3>No trips found</h3>
+            <p>Try another pickup date or location, or clear your filters.</p>
+            <a class="secondary-button" href="/">Show all trips</a>
+          </div>
+        {:else}
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users need to scroll the results table.) -->
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Taxi trip results">
+            <table>
+              <caption class="sr-only">Taxi trips matching the selected filters</caption><thead>
+                <tr>
+                  <th scope="col">Pickup</th><th scope="col">Drop-off</th><th scope="col">
+                    Journey
+                  </th><th scope="col" class="align-right">Distance</th><th
+                    scope="col"
+                    class="align-right"
+                  >
+                    Duration
+                  </th><th scope="col"><span class="sr-only">Trip details</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each data.trips as trip}<tr>
+                    <td>
+                      <strong class="date-value">
+                        {dateFormat.format(asDate(trip.pickupAt))}
+                      </strong><span class="time-value">
+                        {timeFormat.format(asDate(trip.pickupAt))}
+                      </span>
+                    </td>
+                    <td>
+                      <strong class="date-value">
+                        {dateFormat.format(asDate(trip.dropoffAt))}
+                      </strong><span class="time-value">
+                        {timeFormat.format(asDate(trip.dropoffAt))}
+                      </span>
+                    </td>
+                    <td>
+                      <div class="journey">
+                        <span class="location-pill">
+                          <span class="pickup-dot"></span><span class="sr-only">
+                            Pickup location
+                          </span>{trip.pickupLocation}
+                        </span><Icon name="arrow" size={16} /><span
+                          class="location-pill destination"
+                        >
+                          <Icon name="pin" size={13} /><span class="sr-only">
+                            Drop-off location
+                          </span>{trip.dropoffLocation}
+                        </span>
+                      </div>
+                    </td>
+                    <td class="align-right">
+                      <strong class="distance-value">
+                        {Number(trip.distance).toFixed(2)}
+                      </strong><span class="unit"> mi</span>
+                    </td>
+                    <td class="align-right duration-value">
+                      {duration(trip) >= 0 ? `${Math.round(duration(trip))} min` : '—'}
+                    </td>
+                    <td class="row-action">
+                      <button
+                        class="icon-button"
+                        aria-label={`View trip from location ${trip.pickupLocation} to ${trip.dropoffLocation} at ${trip.pickupAt}`}
+                        onclick={() => openTrip(trip)}
+                      >
+                        <Icon name="chevron" size={18} />
+                      </button>
+                    </td>
+                  </tr>{/each}
+              </tbody>
+            </table>
+          </div>
+        {/if}
+        <div class="pagination">
+          <span>
+            {data.trips.length
+              ? `Showing ${(data.page - 1) * data.pageSize + 1}–${(data.page - 1) * data.pageSize + data.trips.length}`
+              : 'No records to display'}
+          </span>
+          <div>
+            {#if data.page > 1}<a
+                class="page-button previous"
+                href={pageHref(data.page - 1)}
+                aria-label="Previous page"
+              >
+                <Icon name="chevron" size={16} />
+              </a>{:else}<button class="page-button previous" disabled aria-label="Previous page">
+                <Icon name="chevron" size={16} />
+              </button>{/if}<span class="current-page">Page {data.page}</span>{#if data.hasNext}<a
+                class="page-button"
+                href={pageHref(data.page + 1)}
+                aria-label="Next page"
+              >
+                <Icon name="chevron" size={16} />
+              </a>{:else}<button class="page-button" disabled aria-label="Next page">
+                <Icon name="chevron" size={16} />
+              </button>{/if}
+          </div>
+        </div>
+        {#if data.reachedPageLimit}<p class="page-limit">
+            Refine your filters to browse more results.
+          </p>{/if}
+      </section>
+      <footer class="page-footer">
+        <span>
+          Trip Ledger <span class="footer-dot">·</span> A clearer view of every journey.
+        </span><span>Read-only browsing</span>
+      </footer>
+    </main>
+  </div>
+</div>
+
+<dialog bind:this={tripDialog} class="trip-dialog">
+  <div class="dialog-heading">
+    <div>
+      <div class="eyebrow">TRIP RECORD</div>
+      <h2>{editing ? 'Trip details' : 'New trip'}</h2>
+    </div>
+    <button class="icon-button" aria-label="Close trip form" onclick={() => tripDialog.close()}>
+      <Icon name="close" />
+    </button>
+  </div>
+  <p class="dialog-description">
+    {editing ? 'Review the details of this journey.' : 'A place for every detail of the journey.'}
+  </p>
+  <div class="preview-notice">
+    <strong>Form preview</strong><span>
+      You can review and fill in the fields. Saving and deletion are not available yet.
+    </span>
+  </div>
+  <form onsubmit={(event) => event.preventDefault()}>
+    <div class="draft-fields">
+      <div class="filter-field">
+        <label for="draft-pickup">Pickup date & time</label><input
+          id="draft-pickup"
+          type="datetime-local"
+          step="1"
+          bind:value={draft.pickupAt}
+          required
+        />
+      </div>
+      <div class="filter-field">
+        <label for="draft-dropoff">Drop-off date & time</label><input
+          id="draft-dropoff"
+          type="datetime-local"
+          step="1"
+          bind:value={draft.dropoffAt}
+          required
+        />
+      </div>
+      <div class="filter-field">
+        <label for="draft-pickup-location">Pickup location ID</label><input
+          id="draft-pickup-location"
+          type="number"
+          min="1"
+          max="2147483647"
+          step="1"
+          bind:value={draft.pickupLocation}
+          required
+        />
+      </div>
+      <div class="filter-field">
+        <label for="draft-dropoff-location">Drop-off location ID</label><input
+          id="draft-dropoff-location"
+          type="number"
+          min="1"
+          max="2147483647"
+          step="1"
+          bind:value={draft.dropoffLocation}
+          required
+        />
+      </div>
+      <div class="filter-field">
+        <label for="draft-distance">Trip distance (miles)</label><input
+          id="draft-distance"
+          type="number"
+          min="0"
+          max="99999999.99"
+          step="0.01"
+          bind:value={draft.distance}
+          required
+        />
+      </div>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="secondary-button" onclick={() => tripDialog.close()}>
+        Close
+      </button><button type="submit" class="primary-button" disabled>Save trip</button>
+    </div>
+  </form>
+</dialog>

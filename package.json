@@ -3,12 +3,32 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --env-file-if-exists=.env --test"
+    "test": "node --env-file-if-exists=.env --test",
+    "dev": "node --env-file-if-exists=.env node_modules/vite/bin/vite.js dev",
+    "build": "vite build",
+    "preview": "node --env-file-if-exists=.env node_modules/vite/bin/vite.js preview",
+    "start": "node --env-file-if-exists=.env build/index.js",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./jsconfig.json"
   },
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.17.0"
   },
   "dependencies": {
     "mysql2": "^3.24.6"
+  },
+  "imports": {
+    "#lib": "./src/lib/index.js",
+    "#lib/*": "./src/lib/*"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-node": "^6.0.6",
+    "@sveltejs/kit": "^3.4.1",
+    "@sveltejs/vite-plugin-svelte": "^7.3.2",
+    "prettier": "^3.10.1",
+    "prettier-plugin-svelte": "^4.2.0",
+    "svelte": "^5.59.2",
+    "svelte-check": "^4.7.8",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.0"
   }
 }
