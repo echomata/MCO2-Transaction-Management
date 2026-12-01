@@ -1,4 +1,5 @@
 import mysql from 'mysql2/promise';
+import { getNodePool } from './node.js';
 import { buildTripQuery, PAGE_SIZE, MAX_PAGE } from './trip-query.js';
 
 let pool;
@@ -32,6 +33,7 @@ export async function listTrips(searchParams) {
   const [rows] = await getPool().query({ sql: query.sql, values: query.values, timeout: 7000 });
   return {
     trips: rows.slice(0, PAGE_SIZE).map((row) => ({
+      tripId: row.trip_id,
       pickupAt: row.tpep_pickup_datetime,
       dropoffAt: row.tpep_dropoff_datetime,
       pickupLocation: row.PULocationID,
@@ -44,4 +46,30 @@ export async function listTrips(searchParams) {
     reachedPageLimit: query.page === MAX_PAGE && rows.length > PAGE_SIZE,
     pageSize: PAGE_SIZE
   };
+}
+export async function writeTrip(node, original, updated) {
+  const columns = [
+    'tpep_pickup_datetime',
+    'tpep_dropoff_datetime',
+    'PULocationID',
+    'DOLocationID',
+    'trip_distance'
+  ];
+  const values = (trip) => [
+    trip.pickupAt,
+    trip.dropoffAt,
+    trip.pickupLocation,
+    trip.dropoffLocation,
+    trip.distance
+  ];
+  const where = ' WHERE trip_id = CAST(? AS UNSIGNED) AND ' + columns.map((column) => column + ' = ?').join(' AND ');
+  const params = [original.tripId, ...values(original)];
+  const sql = updated
+    ? 'UPDATE taxi_trips SET ' + columns.map((column) => column + ' = ?').join(', ')
+    : 'DELETE FROM taxi_trips';
+  const [result] = await getNodePool(node).execute(
+    sql + where,
+    updated ? [...values(updated), ...params] : params
+  );
+  return result.affectedRows === 1;
 }

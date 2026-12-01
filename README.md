@@ -41,13 +41,13 @@ Open the local URL printed by Vite (normally http://localhost:5173). The applica
 
 ### What works now
 
-- Read-only browsing of the full dataset through Node 1.
+- Browsing of the full dataset through Node 1.
 - Inclusive pickup-date filters and exact pickup/drop-off location filters.
 - Pages of 20 trips, with a next-page check instead of a full-table count.
 - Current-page distance and duration summaries, trip detail viewing, empty/error states, and responsive layouts.
-- New-trip and edit-field previews. Saving and deletion are intentionally unavailable until the shared write API, concurrency/replication behavior, and unique record identity are agreed on.
-
-The live table currently has no indexes or unique trip key. Queries are parameterized and time-limited; filtering large portions of the dataset may time out. The first browser uses the table's current storage order without promising stable ordering while records are modified. It does not implement cross-node failover, replication, or recovery. Coordinate indexes and a unique key with the database owner rather than changing the cloud schema from the UI.
+- Open a trip to edit its details or confirm deletion. The server matches the trip ID and original values on the fragment that owns the pickup date. The existing MySQL replication channel forwards changes to Node 1, so the trip list can briefly show older data.
+- Pickup before January 17, 2025 belongs to Node 2. Pickups from that date onward belong to Node 3. Editing across that boundary requires a coordinated move between nodes and is rejected by the form endpoint.
+- New trips support draft validation. Creating records requires the team's ID allocation strategy.
 
 ### Checks
 
@@ -81,4 +81,4 @@ The production server uses port 3000 by default; configure `HOST`, `PORT`, and `
 
 ### Backend integration point
 
-`src/lib/server/database/trips.js` owns the initial read adapter. The page receives `trips`, `filters`, `page`, `pageSize`, and `hasNext`; each trip has `pickupAt`, `dropoffAt`, `pickupLocation`, `dropoffLocation`, and `distance`. Keep this contract or coordinate changes when connecting the shared distributed backend.
+`src/lib/server/database/trips.js` owns the initial read adapter. The page receives `trips`, `filters`, `page`, `pageSize`, and `hasNext`; each trip has a string `tripId`, `pickupAt`, `dropoffAt`, `pickupLocation`, `dropoffLocation`, and `distance`. Keep this contract or coordinate changes when connecting the shared distributed backend.

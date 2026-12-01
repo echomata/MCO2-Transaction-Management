@@ -85,3 +85,41 @@ test('validates a trip and clears feedback when the user corrects the fields', a
   await expect(status).toHaveText('Trip details are valid.');
   await expect(dialog.getByRole('button', { name: 'Save trip' })).toBeDisabled();
 });
+
+test('edits the selected trip and rejects a stale delete', async ({ page, context }) => {
+  const otherPage = await context.newPage();
+  await otherPage.goto('/');
+  for (const tab of [page, otherPage]) {
+    await tab
+      .getByRole('button', { name: /View trip from location/ })
+      .nth(1)
+      .click();
+  }
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Trip distance').fill('7.25');
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByRole('status')).toContainText('Trip saved.');
+  await expect(page.locator('tbody tr').nth(1)).toContainText('7.25');
+  await expect(page.locator('tbody tr').first()).toContainText('3.50');
+  otherPage.once('dialog', (confirmation) => confirmation.accept());
+  await otherPage.getByRole('button', { name: 'Delete trip' }).click();
+  await expect(otherPage.getByRole('dialog').getByRole('status')).toContainText(
+    'changed or was deleted'
+  );
+});
+
+test('rejects a fragment move and deletes only after confirmation', async ({ page }) => {
+  await page.goto('/?from=2025-01-17&to=2025-01-17');
+  await page.getByRole('button', { name: /View trip from location/ }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Pickup date & time').fill('2025-01-16T10:00');
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(dialog.getByRole('status')).toContainText('another fragment');
+  page.once('dialog', (confirmation) => confirmation.dismiss());
+  await dialog.getByRole('button', { name: 'Delete trip' }).click();
+  await expect(dialog).toBeVisible();
+  page.once('dialog', (confirmation) => confirmation.accept());
+  await dialog.getByRole('button', { name: 'Delete trip' }).click();
+  await expect(page.getByRole('status')).toContainText('Trip deleted.');
+  await expect(page.getByRole('heading', { name: 'No trips found' })).toBeVisible();
+});

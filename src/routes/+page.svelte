@@ -1,4 +1,5 @@
 <script>
+  import { invalidateAll } from '$app/navigation';
   import Icon from '#lib/components/Icon.svelte';
 
   let { data } = $props();
@@ -8,7 +9,9 @@
     data;
     searching = false;
   });
-  let editing = $state(false);
+  let editing = $state(null);
+  let busy = $state(false);
+  let notice = $state('');
   let draft = $state({
     pickupAt: '',
     dropoffAt: '',
@@ -59,31 +62,83 @@
 
   let validationMessage = $state('');
 
-  function validateTrip(event) {
-    event.preventDefault();
-    const form = event.currentTarget;
+  function validTrip(form) {
     for (const input of form.querySelectorAll('input')) {
       if (!input.validity.valid) {
         validationMessage = input.labels[0].textContent + ': ' + input.validationMessage;
         input.focus();
-        return;
+        return false;
       }
     }
 
     const pickup = form.elements.namedItem('pickupAt');
     const dropoff = form.elements.namedItem('dropoffAt');
-    if (dropoff.valueAsNumber <= pickup.valueAsNumber) {
+    if (fullTime('dropoffAt', dropoff.value) <= fullTime('pickupAt', pickup.value)) {
       validationMessage = 'Drop-off must be later than pickup.';
       dropoff.focus();
-      return;
+      return false;
     }
 
     validationMessage = 'Trip details are valid.';
+    return true;
+  }
+
+  function fullTime(field, value) {
+    const seconds = value.length === 16 ? value + ':00' : value;
+    const stored = editing?.[field]?.replace(' ', 'T');
+    return stored?.slice(0, 19) === seconds
+      ? seconds + '.' + (stored.split('.')[1] || '').padEnd(6, '0')
+      : seconds + '.000000';
+  }
+
+  async function changeTrip(operation) {
+    if (!editing || busy) return;
+    if (operation === 'delete' && !window.confirm('Delete trip #' + editing.tripId + '?')) return;
+    busy = true;
+    validationMessage = '';
+    try {
+      const response = await fetch('/trips', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          operation,
+          original: editing,
+          draft:
+            operation === 'edit'
+              ? {
+                  pickupAt: fullTime('pickupAt', draft.pickupAt),
+                  dropoffAt: fullTime('dropoffAt', draft.dropoffAt),
+                  pickupLocation: Number(draft.pickupLocation),
+                  dropoffLocation: Number(draft.dropoffLocation),
+                  distance: String(draft.distance)
+                }
+              : undefined
+        })
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        validationMessage = result.message;
+        return;
+      }
+      tripDialog.close();
+      notice = result.message + ' The trip list updates when replication reaches Node 1.';
+      await invalidateAll();
+    } catch {
+      if (tripDialog.open)
+        validationMessage = 'Could not confirm the change. Refresh before retrying.';
+    } finally {
+      busy = false;
+    }
+  }
+
+  function submitTrip(event) {
+    event.preventDefault();
+    if (validTrip(event.currentTarget) && event.submitter?.value === 'save') changeTrip('edit');
   }
 
   function openTrip(trip = null) {
     validationMessage = '';
-    editing = Boolean(trip);
+    editing = trip;
     draft = trip
       ? {
           pickupAt: trip.pickupAt.slice(0, 19).replace(' ', 'T'),
@@ -141,6 +196,7 @@
         </button>
       </section>
 
+      {#if notice}<p role="status">{notice}</p>{/if}
       <section class="overview" aria-label="Current page summary">
         <div class="overview-intro">
           <span class="overview-icon"><Icon name="trip" size={23} /></span>
@@ -349,31 +405,40 @@
       <footer class="page-footer">
         <span>
           Trip Ledger <span class="footer-dot">·</span> A clearer view of every journey.
-        </span><span>Read-only browsing</span>
+        </span>
       </footer>
     </main>
   </div>
 </div>
 
-<dialog bind:this={tripDialog} class="trip-dialog" aria-labelledby="trip-dialog-title">
+<dialog
+  bind:this={tripDialog}
+  class="trip-dialog"
+  oncancel={(event) => {
+    if (busy) event.preventDefault();
+  }}
+  aria-labelledby="trip-dialog-title"
+>
   <div class="dialog-heading">
     <div>
       <div class="eyebrow">TRIP RECORD</div>
       <h2 id="trip-dialog-title">{editing ? 'Trip details' : 'New trip'}</h2>
     </div>
-    <button class="icon-button" aria-label="Close trip form" onclick={() => tripDialog.close()}>
+    <button
+      class="icon-button"
+      disabled={busy}
+      aria-label="Close trip form"
+      onclick={() => tripDialog.close()}
+    >
       <Icon name="close" />
     </button>
   </div>
-  <p class="dialog-description">
-    {editing ? 'Review the details of this journey.' : 'A place for every detail of the journey.'}
-  </p>
-  <div class="preview-notice">
-    <strong>Form preview</strong><span>
-      You can review and fill in the fields. Saving and deletion are not available yet.
-    </span>
-  </div>
-  <form novalidate onsubmit={validateTrip} oninput={() => (validationMessage = '')}>
+  {#if editing}
+    <p class="dialog-description">Trip #{editing.tripId}</p>
+  {:else}
+    <p class="preview-notice">New trip preview. Fill in the fields to validate a draft.</p>
+  {/if}
+  <form novalidate onsubmit={submitTrip} oninput={() => (validationMessage = '')}>
     <div class="draft-fields">
       <div class="filter-field">
         <label for="draft-pickup">Pickup date & time</label><input
@@ -435,11 +500,30 @@
     </div>
     <div role="status" aria-live="polite">{validationMessage}</div>
     <div class="dialog-actions">
-      <button type="button" class="secondary-button" onclick={() => tripDialog.close()}>
+      <button
+        type="button"
+        disabled={busy}
+        class="secondary-button"
+        onclick={() => tripDialog.close()}
+      >
         Close
       </button>
-      <button type="submit" class="secondary-button">Validate trip</button>
-      <button type="button" class="primary-button" disabled>Save trip</button>
+      {#if editing}
+        <button
+          type="button"
+          disabled={busy}
+          class="secondary-button"
+          onclick={() => changeTrip('delete')}
+        >
+          Delete trip
+        </button>
+        <button type="submit" value="save" disabled={busy} class="primary-button">
+          Save changes
+        </button>
+      {:else}
+        <button type="submit" class="secondary-button">Validate trip</button>
+        <button type="button" class="primary-button" disabled>Save trip</button>
+      {/if}
     </div>
   </form>
 </dialog>

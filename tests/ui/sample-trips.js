@@ -3,6 +3,7 @@ import { buildTripQuery, PAGE_SIZE } from '../../src/lib/server/database/trip-qu
 const trips = Array.from({ length: PAGE_SIZE + 2 }, (_, i) => {
   const day = String(i + 1).padStart(2, '0');
   return {
+    tripId: String(9007199254740993n + BigInt(i)),
     pickupAt: `2025-01-${day} 08:00:00`,
     dropoffAt: `2025-01-${day} 08:30:00`,
     pickupLocation: i <= PAGE_SIZE ? 101 : 203,
@@ -31,4 +32,18 @@ export async function listTrips(searchParams) {
     hasNext: offset + PAGE_SIZE < matches.length,
     reachedPageLimit: false
   };
+}
+
+export async function writeTrip(node, original, updated) {
+  const index = trips.findIndex((trip) => trip.tripId === original.tripId);
+  const trip = trips[index];
+  if (
+    !trip ||
+    node !== (trip.pickupAt < '2025-01-17' ? 'node2' : 'node3') ||
+    !Object.keys(trip).every((key) => trip[key] === original[key])
+  )
+    return false;
+  if (updated) Object.assign(trip, updated);
+  else trips.splice(index, 1);
+  return true;
 }

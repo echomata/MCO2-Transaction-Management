@@ -59,8 +59,7 @@ export function buildTripQuery(searchParams) {
     values.push(Number(filters.dropoff));
   }
   const where = conditions.length ? ` WHERE ${conditions.join(' AND ')}` : '';
-  // Fetch one extra row to detect the next page without counting the entire table.
-  const sql = `SELECT /*+ MAX_EXECUTION_TIME(5000) */ tpep_pickup_datetime, tpep_dropoff_datetime,
+  const sql = `SELECT /*+ MAX_EXECUTION_TIME(5000) */ CAST(trip_id AS CHAR) AS trip_id, tpep_pickup_datetime, tpep_dropoff_datetime,
     PULocationID, DOLocationID, trip_distance FROM taxi_trips${where} LIMIT ? OFFSET ?`;
   values.push(PAGE_SIZE + 1, (page - 1) * PAGE_SIZE);
   return { sql, values, filters, page };
