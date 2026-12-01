@@ -14,17 +14,7 @@ const SELECT_TRIP_SQL = `
   LIMIT 1
 `;
 
-const UPDATE_DISTANCE_SQL = `
-  UPDATE taxi_trips
-  SET trip_distance = ?
-  WHERE tpep_pickup_datetime = ?
-    AND tpep_dropoff_datetime = ?
-    AND PULocationID = ?
-    AND DOLocationID = ?
-  LIMIT 1
-`;
-
-export async function runCase2WriteAndRead({ isolationLevel, tripKey }) {
+export async function runCase3ConcurrentWrites({ isolationLevel, tripKey, writeOperation = 'UPDATE' }) {
   const fragmentNode = getTargetFragment(tripKey.tpep_pickup_datetime);
   const keyParams = [
     tripKey.tpep_pickup_datetime,
@@ -33,23 +23,41 @@ export async function runCase2WriteAndRead({ isolationLevel, tripKey }) {
     tripKey.DOLocationID,
   ];
 
-  const tx1Writer = async () => {
-    const conn = await getNodePool(fragmentNode).getConnection();
-    let updatedTrip;
+  // BUG: No cross-node RowLockManager! T1 and T2 read the same trip_distance and overwrite each other!
+  const writeOnNode = async (txId, sourceNode, targetNode, delta, delayMs, op) => {
+    const conn = await getNodePool(sourceNode).getConnection();
+    let updatedTrip = null;
     try {
       await conn.query(ISOLATION_SQL[isolationLevel]);
       await conn.beginTransaction();
 
-      const [rows] = await conn.execute(`${SELECT_TRIP_SQL} FOR UPDATE`, keyParams);
+      const [rows] = await conn.execute(SELECT_TRIP_SQL, keyParams);
       const current = rows[0];
-      if (!current) throw new Error('Target trip not found on fragment node.');
+      if (!current) {
+        await conn.commit();
+        return { txId, sourceNode, status: 'SKIPPED' };
+      }
 
-      updatedTrip = {
-        ...current,
-        trip_distance: roundDistance(Number(current.trip_distance) + 0.5),
-      };
-      await conn.execute(UPDATE_DISTANCE_SQL, [updatedTrip.trip_distance, ...keyParams]);
-      await sleep(90);
+      await sleep(delayMs);
+
+      if (op === 'DELETE') {
+        await conn.execute(
+          `DELETE FROM taxi_trips
+           WHERE tpep_pickup_datetime = ? AND tpep_dropoff_datetime = ? AND PULocationID = ? AND DOLocationID = ?
+           LIMIT 1`,
+          keyParams,
+        );
+        updatedTrip = current;
+      } else {
+        updatedTrip = { ...current, trip_distance: roundDistance(Number(current.trip_distance) + delta) };
+        await conn.execute(
+          `UPDATE taxi_trips SET trip_distance = ?
+           WHERE tpep_pickup_datetime = ? AND tpep_dropoff_datetime = ? AND PULocationID = ? AND DOLocationID = ?
+           LIMIT 1`,
+          [updatedTrip.trip_distance, ...keyParams],
+        );
+      }
+
       await conn.commit();
     } catch (err) {
       await conn.rollback();
@@ -58,28 +66,12 @@ export async function runCase2WriteAndRead({ isolationLevel, tripKey }) {
       conn.release();
     }
 
-    await replicateTripWrite({ targetNode: 'node1', operation: 'UPDATE', trip: updatedTrip });
-    return { txId: 'T1', nodeId: fragmentNode, updatedTrip };
+    await replicateTripWrite({ targetNode, operation: op, trip: updatedTrip });
+    return { txId, sourceNode, updatedTrip, status: 'COMMITTED' };
   };
 
-  const tx2Reader = async () => {
-    await sleep(30);
-    const conn = await getNodePool('node1').getConnection();
-    try {
-      await conn.query(ISOLATION_SQL[isolationLevel]);
-      await conn.beginTransaction();
-      const [r1] = await conn.execute(SELECT_TRIP_SQL, keyParams);
-      await sleep(110);
-      const [r2] = await conn.execute(SELECT_TRIP_SQL, keyParams);
-      await conn.commit();
-      return { txId: 'T2', nodeId: 'node1', readFirst: r1[0] ?? null, readSecond: r2[0] ?? null };
-    } catch (err) {
-      await conn.rollback();
-      throw err;
-    } finally {
-      conn.release();
-    }
-  };
-
-  return Promise.all([tx1Writer(), tx2Reader()]);
+  return Promise.all([
+    writeOnNode('T1', 'node1', fragmentNode, 0.25, 70, 'UPDATE'),
+    writeOnNode('T2', fragmentNode, 'node1', 0.5, 95, writeOperation),
+  ]);
 }
