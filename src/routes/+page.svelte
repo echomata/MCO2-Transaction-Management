@@ -10,7 +10,9 @@
     searching = false;
   });
   let editing = $state(null);
-  let busy = $state(false);
+  let draftKey = '';
+  let pendingOperation = $state(null);
+  let busy = $derived(pendingOperation !== null);
   let notice = $state('');
   let draft = $state({
     pickupAt: '',
@@ -92,9 +94,9 @@
   }
 
   async function changeTrip(operation) {
-    if (!editing || busy) return;
+    if (busy) return;
     if (operation === 'delete' && !window.confirm('Delete trip #' + editing.tripId + '?')) return;
-    busy = true;
+    pendingOperation = operation;
     validationMessage = '';
     try {
       const response = await fetch('/trips', {
@@ -102,9 +104,10 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           operation,
+          draftKey: operation === 'create' ? draftKey : undefined,
           original: editing,
           draft:
-            operation === 'edit'
+            operation !== 'delete'
               ? {
                   pickupAt: fullTime('pickupAt', draft.pickupAt),
                   dropoffAt: fullTime('dropoffAt', draft.dropoffAt),
@@ -125,20 +128,33 @@
       await invalidateAll();
     } catch {
       if (tripDialog.open)
-        validationMessage = 'Could not confirm the change. Refresh before retrying.';
+        validationMessage =
+          operation === 'create'
+            ? 'Could not confirm creation. Retry Save trip with the same details in this form.'
+            : 'Could not confirm the change. Refresh before retrying.';
     } finally {
-      busy = false;
+      pendingOperation = null;
     }
   }
 
   function submitTrip(event) {
     event.preventDefault();
-    if (validTrip(event.currentTarget) && event.submitter?.value === 'save') changeTrip('edit');
+    if (!busy && validTrip(event.currentTarget) && event.submitter?.value === 'save')
+      changeTrip(editing ? 'edit' : 'create');
   }
 
   function openTrip(trip = null) {
     validationMessage = '';
     editing = trip;
+    let defaultTime = '';
+    if (!trip) {
+      const now = new Date();
+      const localTime = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
+      defaultTime = localTime.toISOString().slice(0, 16) + ':00';
+      const bytes = crypto.getRandomValues(new Uint8Array(8));
+      bytes[0] &= 0x3f;
+      draftKey = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+    }
     draft = trip
       ? {
           pickupAt: trip.pickupAt.slice(0, 19).replace(' ', 'T'),
@@ -147,7 +163,13 @@
           dropoffLocation: String(trip.dropoffLocation),
           distance: trip.distance
         }
-      : { pickupAt: '', dropoffAt: '', pickupLocation: '', dropoffLocation: '', distance: '' };
+      : {
+          pickupAt: defaultTime,
+          dropoffAt: defaultTime,
+          pickupLocation: '',
+          dropoffLocation: '',
+          distance: ''
+        };
     tripDialog.showModal();
   }
 </script>
@@ -171,7 +193,7 @@
         <Icon name="trip" /> Trip browser <span class="nav-dot"></span>
       </a>
       <button class="nav-item" disabled={!tripDialog} onclick={() => openTrip()}>
-        <Icon name="plus" /> New trip <span class="preview-tag">Preview</span>
+        <Icon name="plus" /> New trip
       </button>
     </nav>
     <div class="sidebar-footer">
@@ -192,7 +214,7 @@
           <h1 id="page-title">Trip Browser</h1>
         </div>
         <button class="primary-button" disabled={!tripDialog} onclick={() => openTrip()}>
-          <Icon name="plus" size={18} /> New trip <span class="button-preview">Preview</span>
+          <Icon name="plus" size={18} /> New trip
         </button>
       </section>
 
@@ -435,16 +457,17 @@
   </div>
   {#if editing}
     <p class="dialog-description">Trip #{editing.tripId}</p>
-  {:else}
-    <p class="preview-notice">New trip preview. Fill in the fields to validate a draft.</p>
   {/if}
   <form novalidate onsubmit={submitTrip} oninput={() => (validationMessage = '')}>
+    <p id="trip-time-format" class="trip-time-format">Time picker · Hours · Minutes · Seconds</p>
     <div class="draft-fields">
       <div class="filter-field">
-        <label for="draft-pickup">Pickup date & time</label><input
+        <label for="draft-pickup">Pickup date & time</label>
+        <input
           id="draft-pickup"
           name="pickupAt"
           type="datetime-local"
+          aria-describedby="trip-time-format"
           min="1000-01-01T00:00"
           max="9999-12-31T23:59:59"
           step="1"
@@ -453,10 +476,12 @@
         />
       </div>
       <div class="filter-field">
-        <label for="draft-dropoff">Drop-off date & time</label><input
+        <label for="draft-dropoff">Drop-off date & time</label>
+        <input
           id="draft-dropoff"
           name="dropoffAt"
           type="datetime-local"
+          aria-describedby="trip-time-format"
           min="1000-01-01T00:00"
           max="9999-12-31T23:59:59"
           step="1"
@@ -498,7 +523,9 @@
         />
       </div>
     </div>
-    <div role="status" aria-live="polite">{validationMessage}</div>
+    <div role="status" aria-live="polite">
+      {pendingOperation === 'delete' ? 'Deleting trip…' : busy ? 'Saving trip…' : validationMessage}
+    </div>
     <div class="dialog-actions">
       <button
         type="button"
@@ -521,8 +548,8 @@
           Save changes
         </button>
       {:else}
-        <button type="submit" class="secondary-button">Validate trip</button>
-        <button type="button" class="primary-button" disabled>Save trip</button>
+        <button type="submit" class="secondary-button" disabled={busy}>Validate trip</button>
+        <button type="submit" value="save" class="primary-button" disabled={busy}>Save trip</button>
       {/if}
     </div>
   </form>

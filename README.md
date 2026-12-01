@@ -47,7 +47,7 @@ Open the local URL printed by Vite (normally http://localhost:5173). The applica
 - Current-page distance and duration summaries, trip detail viewing, empty/error states, and responsive layouts.
 - Open a trip to edit its details or confirm deletion. The server matches the trip ID and original values on the fragment that owns the pickup date. The existing MySQL replication channel forwards changes to Node 1, so the trip list can briefly show older data.
 - Pickup before January 17, 2025 belongs to Node 2. Pickups from that date onward belong to Node 3. Editing across that boundary requires a coordinated move between nodes and is rejected by the form endpoint.
-- New trips support draft validation. Creating records requires the team's ID allocation strategy.
+- New Trip saves on the fragment that owns the pickup date and returns its trip ID. A 62-bit random draft key stays with the open form for retries. The server prefixes it with two bits identifying Node 2 or 3, reserving separate unsigned BIGINT ranges above the sequential import IDs. Replication carries the same ID to Node 1.
 
 ### Checks
 
@@ -68,7 +68,7 @@ npx.cmd playwright install chromium --only-shell
 npm.cmd run test:ui
 ```
 
-The suite starts its own SvelteKit server on port 4174 and uses sample trips for repeatable results. It covers searching, paging, viewing details, and checking trip drafts. In the trip dialog, choose **Validate trip** to check the fields before saving is available.
+The suite starts its own SvelteKit server on port 4174 and uses sample trips for repeatable results. It covers searching, paging, viewing details, and creating, editing and deleting sample trips. In the trip dialog, choose **Validate trip** to check the fields or **Save trip** to create the record.
 
 ### Build and run a Node server
 

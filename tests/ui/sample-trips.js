@@ -47,3 +47,11 @@ export async function writeTrip(node, original, updated) {
   else trips.splice(index, 1);
   return true;
 }
+export async function createTrip(node, tripId, trip) {
+  if (node !== (trip.pickupAt < '2025-01-17' ? 'node2' : 'node3'))
+    throw new Error('Wrong fragment');
+  const existing = trips.find((row) => row.tripId === tripId);
+  if (existing) return Object.keys(trip).every((key) => existing[key] === trip[key]);
+  trips.push({ ...trip, tripId });
+  return true;
+}

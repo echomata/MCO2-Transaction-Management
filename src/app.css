@@ -738,6 +738,11 @@ a.page-button:hover {
 .preview-notice span {
   display: block;
 }
+.trip-time-format {
+  margin: 8px 0 12px;
+  color: #58695b;
+  font-size: 11px;
+}
 .draft-fields {
   display: grid;
   grid-template-columns: 1fr 1fr;

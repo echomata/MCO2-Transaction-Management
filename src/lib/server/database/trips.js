@@ -47,28 +47,63 @@ export async function listTrips(searchParams) {
     pageSize: PAGE_SIZE
   };
 }
+const columns = [
+  'tpep_pickup_datetime',
+  'tpep_dropoff_datetime',
+  'PULocationID',
+  'DOLocationID',
+  'trip_distance'
+];
+const values = (trip) => [
+  trip.pickupAt,
+  trip.dropoffAt,
+  trip.pickupLocation,
+  trip.dropoffLocation,
+  trip.distance
+];
+const tripIdParameter = 'CAST(CAST(? AS CHAR) AS UNSIGNED)';
+const matchTrip =
+  ` WHERE trip_id = ${tripIdParameter} AND ` +
+  columns.map((column) => column + ' = ?').join(' AND ');
+
+const retryableConnectionErrors = new Set([
+  'ETIMEDOUT',
+  'ECONNRESET',
+  'ECONNREFUSED',
+  'EPIPE',
+  'PROTOCOL_CONNECTION_LOST'
+]);
+
+export async function createTrip(node, tripId, trip) {
+  const pool = getNodePool(node);
+  const params = [tripId, ...values(trip)];
+  const sql = `INSERT INTO taxi_trips (trip_id, ${columns.join(', ')}) VALUES (${tripIdParameter}, ?, ?, ?, ?, ?)`;
+  const startedAt = performance.now();
+  try {
+    await pool.execute(sql, params).catch((error) => {
+      if (!retryableConnectionErrors.has(error.code)) throw error;
+      console.warn('[trips] Retrying insert on', node, error.code);
+      return pool.execute(sql, params);
+    });
+    return true;
+  } catch (error) {
+    if (error.code !== 'ER_DUP_ENTRY') throw error;
+    // A response may have been lost after MySQL committed the first insert.
+    const [rows] = await pool.execute('SELECT 1 FROM taxi_trips' + matchTrip, params);
+    return rows.length === 1;
+  } finally {
+    const elapsedMs = Math.round(performance.now() - startedAt);
+    if (elapsedMs >= 1000) console.warn('[trips] Slow save', { node, elapsedMs });
+  }
+}
+
 export async function writeTrip(node, original, updated) {
-  const columns = [
-    'tpep_pickup_datetime',
-    'tpep_dropoff_datetime',
-    'PULocationID',
-    'DOLocationID',
-    'trip_distance'
-  ];
-  const values = (trip) => [
-    trip.pickupAt,
-    trip.dropoffAt,
-    trip.pickupLocation,
-    trip.dropoffLocation,
-    trip.distance
-  ];
-  const where = ' WHERE trip_id = CAST(? AS UNSIGNED) AND ' + columns.map((column) => column + ' = ?').join(' AND ');
   const params = [original.tripId, ...values(original)];
   const sql = updated
     ? 'UPDATE taxi_trips SET ' + columns.map((column) => column + ' = ?').join(', ')
     : 'DELETE FROM taxi_trips';
   const [result] = await getNodePool(node).execute(
-    sql + where,
+    sql + matchTrip,
     updated ? [...values(updated), ...params] : params
   );
   return result.affectedRows === 1;
