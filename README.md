@@ -59,6 +59,17 @@ npm.cmd run build
 
 `npm.cmd test` includes the three live connection checks plus offline query-validation tests. These are setup and browsing checks, not the final seven distributed-system experiments.
 
+### Browser tests
+
+Install Chromium once after installing the project dependencies, then run the browser suite.
+
+```powershell
+npx.cmd playwright install chromium --only-shell
+npm.cmd run test:ui
+```
+
+The suite starts its own SvelteKit server on port 4174 and uses sample trips for repeatable results. It covers searching, paging, viewing details, and checking trip drafts. In the trip dialog, choose **Validate trip** to check the fields before saving is available.
+
 ### Build and run a Node server
 
 ```powershell

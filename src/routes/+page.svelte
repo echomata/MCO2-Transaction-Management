@@ -3,7 +3,7 @@
 
   let { data } = $props();
   let searching = $state(false);
-  let tripDialog;
+  let tripDialog = $state();
   $effect(() => {
     data;
     searching = false;
@@ -57,7 +57,32 @@
     return `/?${params}`;
   }
 
+  let validationMessage = $state('');
+
+  function validateTrip(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    for (const input of form.querySelectorAll('input')) {
+      if (!input.validity.valid) {
+        validationMessage = input.labels[0].textContent + ': ' + input.validationMessage;
+        input.focus();
+        return;
+      }
+    }
+
+    const pickup = form.elements.namedItem('pickupAt');
+    const dropoff = form.elements.namedItem('dropoffAt');
+    if (dropoff.valueAsNumber <= pickup.valueAsNumber) {
+      validationMessage = 'Drop-off must be later than pickup.';
+      dropoff.focus();
+      return;
+    }
+
+    validationMessage = 'Trip details are valid.';
+  }
+
   function openTrip(trip = null) {
+    validationMessage = '';
     editing = Boolean(trip);
     draft = trip
       ? {
@@ -90,7 +115,7 @@
       <a class="nav-item active" href="/" aria-current="page">
         <Icon name="trip" /> Trip browser <span class="nav-dot"></span>
       </a>
-      <button class="nav-item" onclick={() => openTrip()}>
+      <button class="nav-item" disabled={!tripDialog} onclick={() => openTrip()}>
         <Icon name="plus" /> New trip <span class="preview-tag">Preview</span>
       </button>
     </nav>
@@ -111,7 +136,7 @@
         <div>
           <h1 id="page-title">Trip Browser</h1>
         </div>
-        <button class="primary-button" onclick={() => openTrip()}>
+        <button class="primary-button" disabled={!tripDialog} onclick={() => openTrip()}>
           <Icon name="plus" size={18} /> New trip <span class="button-preview">Preview</span>
         </button>
       </section>
@@ -280,6 +305,7 @@
                       <button
                         class="icon-button"
                         aria-label={`View trip from location ${trip.pickupLocation} to ${trip.dropoffLocation} at ${trip.pickupAt}`}
+                        disabled={!tripDialog}
                         onclick={() => openTrip(trip)}
                       >
                         <Icon name="chevron" size={18} />
@@ -329,11 +355,11 @@
   </div>
 </div>
 
-<dialog bind:this={tripDialog} class="trip-dialog">
+<dialog bind:this={tripDialog} class="trip-dialog" aria-labelledby="trip-dialog-title">
   <div class="dialog-heading">
     <div>
       <div class="eyebrow">TRIP RECORD</div>
-      <h2>{editing ? 'Trip details' : 'New trip'}</h2>
+      <h2 id="trip-dialog-title">{editing ? 'Trip details' : 'New trip'}</h2>
     </div>
     <button class="icon-button" aria-label="Close trip form" onclick={() => tripDialog.close()}>
       <Icon name="close" />
@@ -347,12 +373,15 @@
       You can review and fill in the fields. Saving and deletion are not available yet.
     </span>
   </div>
-  <form onsubmit={(event) => event.preventDefault()}>
+  <form novalidate onsubmit={validateTrip} oninput={() => (validationMessage = '')}>
     <div class="draft-fields">
       <div class="filter-field">
         <label for="draft-pickup">Pickup date & time</label><input
           id="draft-pickup"
+          name="pickupAt"
           type="datetime-local"
+          min="1000-01-01T00:00"
+          max="9999-12-31T23:59:59"
           step="1"
           bind:value={draft.pickupAt}
           required
@@ -361,7 +390,10 @@
       <div class="filter-field">
         <label for="draft-dropoff">Drop-off date & time</label><input
           id="draft-dropoff"
+          name="dropoffAt"
           type="datetime-local"
+          min="1000-01-01T00:00"
+          max="9999-12-31T23:59:59"
           step="1"
           bind:value={draft.dropoffAt}
           required
@@ -401,10 +433,13 @@
         />
       </div>
     </div>
+    <div role="status" aria-live="polite">{validationMessage}</div>
     <div class="dialog-actions">
       <button type="button" class="secondary-button" onclick={() => tripDialog.close()}>
         Close
-      </button><button type="submit" class="primary-button" disabled>Save trip</button>
+      </button>
+      <button type="submit" class="secondary-button">Validate trip</button>
+      <button type="button" class="primary-button" disabled>Save trip</button>
     </div>
   </form>
 </dialog>
