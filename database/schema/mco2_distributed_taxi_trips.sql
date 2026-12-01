@@ -19,7 +19,6 @@
 -- Table structure for table `taxi_trips`
 --
 
-DROP TABLE IF EXISTS `taxi_trips`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `taxi_trips` (
@@ -27,7 +26,9 @@ CREATE TABLE `taxi_trips` (
   `tpep_dropoff_datetime` datetime(6) NOT NULL,
   `PULocationID` int NOT NULL,
   `DOLocationID` int NOT NULL,
-  `trip_distance` decimal(10,2) NOT NULL
+  `trip_distance` decimal(10,2) NOT NULL,
+  `trip_id` bigint unsigned NOT NULL,
+  PRIMARY KEY (`trip_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;

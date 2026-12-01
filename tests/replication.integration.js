@@ -3,7 +3,7 @@ import test from 'node:test';
 import mysql from 'mysql2/promise';
 
 const cutoff = '2025-01-17 00:00:00';
-const signatureQuery = `
+const signatureQuery = (includeTripId) => `
   SELECT /*+ MAX_EXECUTION_TIME(60000) */ fragment,
     CAST(COUNT(*) AS CHAR) AS rowCount,
     CAST(SUM(CAST(CONV(SUBSTRING(rowHash, 1, 16), 16, 10) AS UNSIGNED)) AS CHAR) AS checksum1,
@@ -13,7 +13,7 @@ const signatureQuery = `
       SHA2(CONCAT_WS('|',
         DATE_FORMAT(tpep_pickup_datetime, '%Y-%m-%d %H:%i:%s.%f'),
         DATE_FORMAT(tpep_dropoff_datetime, '%Y-%m-%d %H:%i:%s.%f'),
-        PULocationID, DOLocationID, trip_distance
+        PULocationID, DOLocationID, trip_distance${includeTripId ? ', trip_id' : ''}
       ), 256) AS rowHash
     FROM taxi_trips
   ) AS trips
@@ -40,11 +40,26 @@ async function readSignatures(node) {
       database: process.env.MYSQL_DATABASE || 'mco2_distributed',
       connectTimeout: 3000
     });
-    const [rows] = await connection.query({ sql: signatureQuery, values: [cutoff], timeout: 65000 });
+    const [columns] = await connection.query("SHOW COLUMNS FROM taxi_trips LIKE 'trip_id'");
+    const [primaryKey] = await connection.query("SHOW INDEX FROM taxi_trips WHERE Key_name = 'PRIMARY'");
+    const includeTripId = columns.length > 0;
+    if (includeTripId && (
+      columns[0].Type !== 'bigint unsigned' ||
+      primaryKey.length !== 1 ||
+      primaryKey[0].Column_name !== 'trip_id'
+    )) {
+      assert.fail(`Node ${node} must have trip_id as its BIGINT UNSIGNED primary key.`);
+    }
+    const [rows] = await connection.query({
+      sql: signatureQuery(includeTripId),
+      values: [cutoff],
+      timeout: 65000
+    });
     await connection.end();
-    return rows;
+    return { rows, includeTripId };
   } catch (error) {
     connection?.destroy();
+    if (error instanceof assert.AssertionError) throw error;
     assert.fail(`Node ${node} could not read taxi_trips (${error.code ?? 'unknown error'}).`);
   }
 }
@@ -55,10 +70,13 @@ test('taxi_trips fragments match Node 1', async (t) => {
   assert.equal(failures.length, 0, failures.map((result) => result.reason.message).join('\n'));
 
   const [central, ...fragments] = results.map((result) => result.value);
-  for (const [index, actual] of fragments.entries()) {
+  t.diagnostic(central.includeTripId ? 'Checksums include trip_id.' : 'Live schema has no trip_id.');
+  for (const [index, fragment] of fragments.entries()) {
     const node = index + 2;
     await t.test(`Node ${node} matches its pickup-date fragment`, (t) => {
-      const expected = central.find((row) => row.fragment === node);
+      assert.equal(fragment.includeTripId, central.includeTripId, `Node ${node} has a different trip ID schema.`);
+      const actual = fragment.rows;
+      const expected = central.rows.find((row) => row.fragment === node);
       assert.ok(expected, `Node 1 has no rows for fragment ${node}.`);
       const misplaced = actual.find((row) => row.fragment !== node);
       assert.equal(
