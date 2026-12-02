@@ -10,6 +10,9 @@ export function buildNodeConfig(nodeNum) {
 
   if (!host) throw new Error(`Missing ${prefix}HOST in environment.`);
   if (!password) throw new Error(`Missing ${prefix}PASSWORD in environment.`);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(`Invalid ${prefix}PORT in environment.`);
+  }
 
   return {
     host,
@@ -17,14 +20,23 @@ export function buildNodeConfig(nodeNum) {
     password,
     user: process.env.MYSQL_USER || 'mco2_app',
     database: process.env.MYSQL_DATABASE || 'mco2_distributed',
-    connectTimeout: 5000,
+    dateStrings: true,
+    connectTimeout: 3000,
   };
 }
 
 export function getNodePool(nodeId) {
   if (!pools.has(nodeId)) {
     const nodeNum = nodeId === 'node1' ? 1 : nodeId === 'node2' ? 2 : 3;
-    pools.set(nodeId, mysql.createPool({ ...buildNodeConfig(nodeNum), connectionLimit: 10, waitForConnections: true }));
+    pools.set(
+      nodeId,
+      mysql.createPool({
+        ...buildNodeConfig(nodeNum),
+        connectionLimit: 5,
+        waitForConnections: true,
+        queueLimit: 10,
+      }),
+    );
   }
   return pools.get(nodeId);
 }
