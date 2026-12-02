@@ -1,37 +1,26 @@
-import { getNodePool } from '../database/nodes.js';
+import { getNodePool } from '../database/node.js';
+import { formatDistance, ID_PARAM } from '../database/config.js';
 
 export async function upsertTripOnConnection(conn, trip) {
-  const [updateResult] = await conn.execute(
-    `UPDATE taxi_trips
-     SET trip_distance = ?
-     WHERE tpep_pickup_datetime = ?
-       AND tpep_dropoff_datetime = ?
-       AND PULocationID = ?
-       AND DOLocationID = ?
-     LIMIT 1`,
+  await conn.execute(
+    `INSERT INTO taxi_trips
+      (trip_id, tpep_pickup_datetime, tpep_dropoff_datetime, PULocationID, DOLocationID, trip_distance)
+     VALUES (${ID_PARAM}, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE
+      tpep_pickup_datetime = VALUES(tpep_pickup_datetime),
+      tpep_dropoff_datetime = VALUES(tpep_dropoff_datetime),
+      PULocationID = VALUES(PULocationID),
+      DOLocationID = VALUES(DOLocationID),
+      trip_distance = VALUES(trip_distance)`,
     [
-      trip.trip_distance,
+      String(trip.trip_id),
       trip.tpep_pickup_datetime,
       trip.tpep_dropoff_datetime,
-      trip.PULocationID,
-      trip.DOLocationID,
+      Number(trip.PULocationID),
+      Number(trip.DOLocationID),
+      formatDistance(trip.trip_distance),
     ],
   );
-
-  if (updateResult.affectedRows === 0) {
-    await conn.execute(
-      `INSERT INTO taxi_trips
-        (tpep_pickup_datetime, tpep_dropoff_datetime, PULocationID, DOLocationID, trip_distance)
-       VALUES (?, ?, ?, ?, ?)`,
-      [
-        trip.tpep_pickup_datetime,
-        trip.tpep_dropoff_datetime,
-        trip.PULocationID,
-        trip.DOLocationID,
-        trip.trip_distance,
-      ],
-    );
-  }
 }
 
 export async function replicateTripWrite({ targetNode, operation, trip }) {
@@ -40,26 +29,15 @@ export async function replicateTripWrite({ targetNode, operation, trip }) {
     await conn.beginTransaction();
 
     if (operation === 'DELETE') {
-      await conn.execute(
-        `DELETE FROM taxi_trips
-         WHERE tpep_pickup_datetime = ?
-           AND tpep_dropoff_datetime = ?
-           AND PULocationID = ?
-           AND DOLocationID = ?
-         LIMIT 1`,
-        [
-          trip.tpep_pickup_datetime,
-          trip.tpep_dropoff_datetime,
-          trip.PULocationID,
-          trip.DOLocationID,
-        ],
-      );
+      await conn.execute(`DELETE FROM taxi_trips WHERE trip_id = ${ID_PARAM}`, [
+        String(trip.trip_id),
+      ]);
     } else {
       await upsertTripOnConnection(conn, trip);
     }
 
     await conn.commit();
-    return { targetNode };
+    return { targetNode, mode: 'app-level' };
   } catch (err) {
     await conn.rollback();
     throw err;
