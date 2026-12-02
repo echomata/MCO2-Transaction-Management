@@ -14,6 +14,7 @@ export function buildNodeConfig(nodeNum) {
     throw new Error(`Invalid ${prefix}PORT in environment.`);
   }
 
+  // Keep decimal columns as strings so read-cases.js strict checks ('4.50', '5.50') stay intact.
   return {
     host,
     port,

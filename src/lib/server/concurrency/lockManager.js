@@ -15,6 +15,7 @@ export class RowLockManager {
     return false;
   }
 
+  // FIX from Commit 05: Drain compatible FIFO waiters whenever a lock holder releases
   processQueue(entry) {
     while (entry.queue.length > 0) {
       const next = entry.queue[0];

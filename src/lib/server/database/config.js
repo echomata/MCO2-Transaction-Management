@@ -16,11 +16,21 @@ export const ISOLATION_SQL = Object.freeze({
   SERIALIZABLE: 'SET TRANSACTION ISOLATION LEVEL SERIALIZABLE',
 });
 
+/**
+ * Matches database/scripts/split_taxi.py and routes/trips/+server.js:
+ * - Node 2: tpep_pickup_datetime < '2025-01-17'
+ * - Node 3: tpep_pickup_datetime >= '2025-01-17'
+ */
 export function getTargetFragment(pickupDatetime) {
   const normalized = String(pickupDatetime).trim().slice(0, 10);
   return normalized < '2025-01-17' ? 'node2' : 'node3';
 }
 
+/**
+ * Generates an unused 01-prefixed 64-bit unsigned BIGINT trip_id string,
+ * matching read-cases.js so experiment rows never collide with imported (00)
+ * or app-created Node 2 (10) / Node 3 (11) trip IDs.
+ */
 export function generateExperimentTripId() {
   return ((1n << 62n) | (randomBytes(8).readBigUInt64BE() & ((1n << 62n) - 1n))).toString();
 }
