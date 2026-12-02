@@ -1,35 +1,53 @@
-import mysql from 'mysql2/promise';
+import { randomBytes } from 'node:crypto';
 
-const pools = new Map();
+export const TABLE_NAME = 'taxi_trips';
+export const FRAGMENT_CUTOFF = '2025-01-17 00:00:00';
+export const ID_PARAM = 'CAST(CAST(? AS CHAR) AS UNSIGNED)';
 
-function buildNodeConfig(nodeNum) {
-  const prefix = `MYSQL_NODE${nodeNum}_`;
-  const host = process.env[`${prefix}HOST`]?.trim();
-  const password = process.env[`${prefix}PASSWORD`];
-  const port = Number(process.env[`${prefix}PORT`] || 3306);
+export const FRAGMENT_SAMPLE_DATES = Object.freeze({
+  node2: '2025-01-16',
+  node3: '2025-01-17',
+});
 
-  if (!host) throw new Error(`Missing ${prefix}HOST in environment.`);
-  if (!password) throw new Error(`Missing ${prefix}PASSWORD in environment.`);
+export const ISOLATION_SQL = Object.freeze({
+  'READ UNCOMMITTED': 'SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED',
+  'READ COMMITTED': 'SET TRANSACTION ISOLATION LEVEL READ COMMITTED',
+  'REPEATABLE READ': 'SET TRANSACTION ISOLATION LEVEL REPEATABLE READ',
+  SERIALIZABLE: 'SET TRANSACTION ISOLATION LEVEL SERIALIZABLE',
+});
 
-  // FIX from Commit 01: Preserve exact datetime(6) microsecond strings & numeric decimal(10,2)
-  return {
-    host,
-    port,
-    password,
-    user: process.env.MYSQL_USER || 'mco2_app',
-    database: process.env.MYSQL_DATABASE || 'mco2_distributed',
-    dateStrings: true,
-    decimalNumbers: true,
-    waitForConnections: true,
-    connectionLimit: 10,
-    connectTimeout: 5000,
-  };
+export function getTargetFragment(pickupDatetime) {
+  const normalized = String(pickupDatetime).trim().slice(0, 10);
+  return normalized < '2025-01-17' ? 'node2' : 'node3';
 }
 
-export function getNodePool(nodeId) {
-  if (!pools.has(nodeId)) {
-    const nodeNum = nodeId === 'node1' ? 1 : nodeId === 'node2' ? 2 : 3;
-    pools.set(nodeId, mysql.createPool(buildNodeConfig(nodeNum)));
+export function generateExperimentTripId() {
+  return ((1n << 62n) | (randomBytes(8).readBigUInt64BE() & ((1n << 62n) - 1n))).toString();
+}
+
+export function isValidTripId(value) {
+  if (typeof value !== 'string' || !/^\d{1,20}$/.test(value)) return false;
+  return BigInt(value) <= 18446744073709551615n;
+}
+
+export function roundDistance(value) {
+  return Math.max(0, Math.round(Number(value) * 100) / 100);
+}
+
+export function formatDistance(value) {
+  return roundDistance(value).toFixed(2);
+}
+
+export function getTripLockKey(tripIdOrTrip) {
+  if (typeof tripIdOrTrip === 'string' || typeof tripIdOrTrip === 'number') {
+    return `trip:${String(tripIdOrTrip)}`;
   }
-  return pools.get(nodeId);
+  const id = tripIdOrTrip?.trip_id ?? tripIdOrTrip?.tripId;
+  if (id !== undefined && id !== null) return `trip:${String(id)}`;
+  return [
+    String(tripIdOrTrip.tpep_pickup_datetime ?? tripIdOrTrip.pickupAt),
+    String(tripIdOrTrip.tpep_dropoff_datetime ?? tripIdOrTrip.dropoffAt),
+    Number(tripIdOrTrip.PULocationID ?? tripIdOrTrip.pickupLocation),
+    Number(tripIdOrTrip.DOLocationID ?? tripIdOrTrip.dropoffLocation),
+  ].join('|');
 }
