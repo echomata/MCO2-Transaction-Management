@@ -15,6 +15,17 @@ export class RowLockManager {
     return false;
   }
 
+  processQueue(entry) {
+    while (entry.queue.length > 0) {
+      const next = entry.queue[0];
+      if (!this.canGrant(entry, next.txId, next.mode)) break;
+      entry.queue.shift();
+      const existing = entry.holders.get(next.txId);
+      entry.holders.set(next.txId, existing === 'X' || next.mode === 'X' ? 'X' : 'S');
+      next.resolve();
+    }
+  }
+
   async acquire(lockKey, txId, mode) {
     let entry = this.locks.get(lockKey);
     if (!entry) {
@@ -36,8 +47,10 @@ export class RowLockManager {
 
   releaseAll(txId) {
     for (const [lockKey, entry] of this.locks.entries()) {
-      entry.holders.delete(txId);
-      // BUG: Forgot to wake queued waiters via processQueue(entry) -> T2 hangs forever!
+      const hadLock = entry.holders.delete(txId);
+      if (hadLock) {
+        this.processQueue(entry);
+      }
       if (entry.holders.size === 0 && entry.queue.length === 0) {
         this.locks.delete(lockKey);
       }
