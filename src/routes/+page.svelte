@@ -192,6 +192,7 @@
       <a class="nav-item active" href="/" aria-current="page">
         <Icon name="trip" /> Trip browser <span class="nav-dot"></span>
       </a>
+      <a class="nav-item" href="/concurrency">Concurrency cases</a>
       <button class="nav-item" disabled={!tripDialog} onclick={() => openTrip()}>
         <Icon name="plus" /> New trip
       </button>

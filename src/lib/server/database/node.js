@@ -2,7 +2,7 @@ import mysql from 'mysql2/promise';
 
 const pools = new Map();
 
-function buildNodeConfig(nodeNum) {
+export function buildNodeConfig(nodeNum) {
   const prefix = `MYSQL_NODE${nodeNum}_`;
   const host = process.env[`${prefix}HOST`]?.trim();
   const password = process.env[`${prefix}PASSWORD`];
@@ -17,8 +17,6 @@ function buildNodeConfig(nodeNum) {
     password,
     user: process.env.MYSQL_USER || 'mco2_app',
     database: process.env.MYSQL_DATABASE || 'mco2_distributed',
-    waitForConnections: true,
-    connectionLimit: 10,
     connectTimeout: 5000,
   };
 }
@@ -26,7 +24,7 @@ function buildNodeConfig(nodeNum) {
 export function getNodePool(nodeId) {
   if (!pools.has(nodeId)) {
     const nodeNum = nodeId === 'node1' ? 1 : nodeId === 'node2' ? 2 : 3;
-    pools.set(nodeId, mysql.createPool(buildNodeConfig(nodeNum)));
+    pools.set(nodeId, mysql.createPool({ ...buildNodeConfig(nodeNum), connectionLimit: 10, waitForConnections: true }));
   }
   return pools.get(nodeId);
 }

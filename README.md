@@ -59,6 +59,16 @@ npm.cmd run build
 
 `npm.cmd test` includes the three live connection checks plus offline query-validation tests. These are setup and browsing checks, not the final seven distributed-system experiments.
 
+### Concurrency cases 1 and 2
+
+Open **Concurrency cases** from the Trip Browser, choose the owning fragment, and run a case. Both use READ COMMITTED. Case 1 opens overlapping transactions on Node 1 and the selected fragment and compares the same trip by primary key. Case 2 inserts a disposable trip at 4.50 miles and waits for it to reach Node 1. The writer changes it to 5.50 miles and holds the transaction open until both readers finish. The other fragment routes its missing-row read to a separate session on the owner. After commit the runner checks both copies for 5.50, deletes its test row, and checks that the deletion reaches Node 1.
+
+Run the live evaluation from the project root with the three CCS connections configured in `.env`. This executes each case three times across both fragments and prints the observed distances and trip IDs. To save the output in PowerShell:
+
+```powershell
+npm.cmd run test:concurrency | Tee-Object -FilePath concurrency-results.txt
+```
+
 ### Browser tests
 
 Install Chromium once after installing the project dependencies, then run the browser suite.
