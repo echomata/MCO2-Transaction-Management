@@ -1,7 +1,24 @@
 <script>
   import { enhance } from '$app/forms';
+  import { onMount, untrack } from 'svelte';
+
   let { form } = $props();
   let running = $state(false);
+  let selectedCase = $state(untrack(() => String(form?.caseNumber ?? 1)));
+  let selectedFragment = $state(untrack(() => form?.fragment ?? 'node2'));
+
+  const selectionKey = 'mco2.concurrency-selection';
+
+  onMount(() => {
+    if (form?.caseNumber) return;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(selectionKey) ?? '{}');
+      if (['1', '2', '3'].includes(saved.caseNumber)) selectedCase = saved.caseNumber;
+      if (['node2', 'node3'].includes(saved.fragment)) selectedFragment = saved.fragment;
+    } catch {
+      // The form can still run when browser storage is unavailable.
+    }
+  });
 </script>
 
 <svelte:head><title>Concurrency cases · Trip Ledger</title></svelte:head>
@@ -9,23 +26,31 @@
 <main class="experiments">
   <a href="/">← Trip Browser</a>
   <h1>Concurrency cases</h1>
-  <p>Run overlapping MySQL transactions at READ COMMITTED. Case 2 creates and removes its own test trip.</p>
-  <form method="POST" use:enhance={() => {
+  <p>Run overlapping MySQL transactions at READ COMMITTED. Cases 2 and 3 create and remove their own test trips.</p>
+  <form method="POST" use:enhance={({ formData }) => {
+    try {
+      const caseNumber = formData.get('case');
+      const fragment = formData.get('fragment');
+      sessionStorage.setItem(selectionKey, JSON.stringify({ caseNumber, fragment }));
+    } catch {
+      // The bound fields still keep their values for this page.
+    }
     running = true;
     return async ({ update }) => {
       try { await update({ reset: false }); } finally { running = false; }
     };
   }}>
     <label>Case
-      <select name="case">
-        <option value="1" selected={form?.caseNumber !== 2}>1 · Two readers</option>
-        <option value="2" selected={form?.caseNumber === 2}>2 · One writer with readers</option>
+      <select name="case" bind:value={selectedCase} disabled={running}>
+        <option value="1">1 · Two readers</option>
+        <option value="2">2 · One writer with readers</option>
+        <option value="3">3 · Two writers</option>
       </select>
     </label>
     <label>Owning fragment
-      <select name="fragment">
-        <option value="node2" selected={form?.fragment !== 'node3'}>Node 2</option>
-        <option value="node3" selected={form?.fragment === 'node3'}>Node 3</option>
+      <select name="fragment" bind:value={selectedFragment} disabled={running}>
+        <option value="node2">Node 2</option>
+        <option value="node3">Node 3</option>
       </select>
     </label>
     <button class="primary-button" disabled={running}>{running ? 'Running…' : 'Run case'}</button>
@@ -34,6 +59,7 @@
     {#if !running && form?.error}<p role="alert">{form.error}</p>
     {:else if !running && form?.result}
       <h2>Case {form.caseNumber} passed</h2>
+      <p>Node {form.fragment.slice(-1)} was the owning fragment for this run.</p>
       <ol>{#each form.result.steps as step}<li>{step}</li>{/each}</ol>
     {/if}
   </div>

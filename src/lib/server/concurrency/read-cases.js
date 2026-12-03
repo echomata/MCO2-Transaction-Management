@@ -9,7 +9,7 @@ const fragmentDates = { node2: '2025-01-16', node3: '2025-01-17' };
 export class ExperimentError extends Error {}
 
 // Each participant gets its own MySQL session, even when two use the same node.
-async function withSession(node, action) {
+export async function withSession(node, action) {
   const connection = await mysql.createConnection(buildNodeConfig(Number(node.slice(-1))));
   try {
     return await action(connection);
@@ -46,7 +46,7 @@ function expectDistance(actual, expected, node) {
   }
 }
 
-async function waitForReplica(central, id, expected) {
+export async function waitForReplica(central, id, expected) {
   const deadline = Date.now() + 10000;
   let actual;
   do {

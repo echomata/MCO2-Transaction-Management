@@ -1,8 +1,8 @@
 import { getNodePool } from '../database/node.js';
-import { replicateTripWrite, upsertTripOnConnection } from '../replication/replicator.js';
+import { replicateTripWrite } from '../replication/replicator.js';
+import { ExperimentError, waitForReplica, withSession } from './read-cases.js';
 import { rowLockManager } from './lockManager.js';
 import {
-  formatDistance,
   FRAGMENT_CUTOFF,
   FRAGMENT_SAMPLE_DATES,
   generateExperimentTripId,
@@ -11,8 +11,6 @@ import {
   ID_PARAM,
   ISOLATION_SQL,
 } from '../database/config.js';
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const SELECT_BY_ID_SQL = `
   SELECT CAST(trip_id AS CHAR) AS trip_id, tpep_pickup_datetime, tpep_dropoff_datetime,
@@ -35,10 +33,9 @@ export async function verifyTripConsistency(tripId, fragmentHint) {
   const fragmentRow = owningFragment === 'node2' ? (n2Rows[0] ?? null) : (n3Rows[0] ?? null);
   const strayRow = owningFragment === 'node2' ? (n3Rows[0] ?? null) : (n2Rows[0] ?? null);
 
-  // BUG in Commit 06: Uses '>' instead of '>=' on Node 2, missing rows at exact 2025-01-17 00:00:00!
   const [[n2BadRows], [n3BadRows]] = await Promise.all([
     getNodePool('node2').execute(
-      'SELECT COUNT(*) AS bad FROM taxi_trips WHERE tpep_pickup_datetime > ?',
+      'SELECT COUNT(*) AS bad FROM taxi_trips WHERE tpep_pickup_datetime >= ?',
       [FRAGMENT_CUTOFF],
     ),
     getNodePool('node3').execute(
@@ -70,100 +67,103 @@ export async function runCase3ConcurrentWrites({
   fragment = 'node2',
   isolationLevel = 'READ COMMITTED',
   writeOperation = 'UPDATE',
-}) {
-  if (!ISOLATION_SQL[isolationLevel]) {
-    throw new Error(`Unsupported isolation level: ${isolationLevel}`);
+} = {}) {
+  if (!Object.hasOwn(ISOLATION_SQL, isolationLevel)) {
+    throw new ExperimentError('Choose a supported isolation level.');
   }
   if (!Object.hasOwn(FRAGMENT_SAMPLE_DATES, fragment)) {
-    throw new Error('fragment must be node2 or node3.');
+    throw new ExperimentError('Choose fragment Node 2 or Node 3.');
+  }
+  if (!['UPDATE', 'DELETE'].includes(writeOperation)) {
+    throw new ExperimentError('Choose UPDATE or DELETE for the second writer.');
   }
 
   const day = FRAGMENT_SAMPLE_DATES[fragment];
   const tripId = generateExperimentTripId();
-  const seedTrip = {
-    trip_id: tripId,
-    tpep_pickup_datetime: `${day} 10:00:00.000000`,
-    tpep_dropoff_datetime: `${day} 10:15:00.000000`,
-    PULocationID: 1,
-    DOLocationID: 2,
-    trip_distance: '4.50',
-  };
-
-  // Seed disposable 01-prefix trip on fragment & central node
-  const seedConn = await getNodePool(fragment).getConnection();
-  try {
-    await seedConn.beginTransaction();
-    await upsertTripOnConnection(seedConn, seedTrip);
-    await seedConn.commit();
-  } finally {
-    seedConn.release();
-  }
-  await replicateTripWrite({ targetNode: 'node1', operation: 'INSERT', trip: seedTrip });
-
   const lockKey = getTripLockKey(tripId);
+  const ownerPool = getNodePool(fragment);
+  const centralPool = getNodePool('node1');
   const start = Date.now();
-  const steps = [
-    `Trip ${tripId} seeded at 4.50 mi on Node 1 and Node ${fragment.slice(-1)}.`,
-  ];
+  const steps = [];
+  const firstDistance = '5.50';
+  const finalDistance = writeOperation === 'UPDATE' ? '7.50' : null;
 
-  const lockedWrite = async (txId, sourceNode, targetNode, delta, delayMs, op) => {
-    if (delayMs > 0) await sleep(delayMs);
+  const lockedWrite = async (label, conn, sourceNode, op, expectedBefore, nextDistance) => {
+    const txId = `${tripId}:${label}`;
     const waited = await rowLockManager.acquire(lockKey, txId, 'X');
-    const conn = await getNodePool(sourceNode).getConnection();
-    let updatedTrip = null;
     try {
-      await conn.query(ISOLATION_SQL[isolationLevel]);
-      await conn.beginTransaction();
-
       const [rows] = await conn.execute(`${SELECT_BY_ID_SQL} FOR UPDATE`, [tripId]);
       const current = rows[0];
-      if (!current) {
-        await conn.commit();
-        return { txId, sourceNode, waited, status: 'SKIPPED' };
+      if (current?.trip_distance !== expectedBefore) {
+        throw new ExperimentError(`${sourceNode} expected ${expectedBefore} mi for trip ${tripId}.`);
       }
-
-      await sleep(50);
-
+      const updatedTrip = op === 'DELETE' ? current : { ...current, trip_distance: nextDistance };
       if (op === 'DELETE') {
         await conn.execute(`DELETE FROM taxi_trips WHERE trip_id = ${ID_PARAM}`, [tripId]);
-        updatedTrip = current;
       } else {
-        updatedTrip = {
-          ...current,
-          trip_distance: formatDistance(Number(current.trip_distance) + delta),
-        };
         await conn.execute(
           `UPDATE taxi_trips SET trip_distance = ? WHERE trip_id = ${ID_PARAM}`,
-          [updatedTrip.trip_distance, tripId],
+          [nextDistance, tripId],
         );
       }
 
       await conn.commit();
-      await replicateTripWrite({ targetNode, operation: op, trip: updatedTrip });
+      if (sourceNode === 'node1') {
+        // Node 1 has no native channel to the fragment. Copy its committed value before handing off the lock.
+        await replicateTripWrite({ targetNode: fragment, operation: op, trip: updatedTrip });
+      } else {
+        await waitForReplica(centralPool, tripId, nextDistance);
+      }
       steps.push(
-        `${txId} on ${sourceNode} (${waited ? 'waited for X-lock' : 'acquired X-lock'}) committed ${op}${op === 'UPDATE' ? ` -> ${updatedTrip.trip_distance} mi` : ''} and replicated to ${targetNode}.`,
+        `${sourceNode} ${waited ? 'waited for the trip lock, then' : 'got the trip lock and'} read ${current.trip_distance} mi. It committed ${op === 'UPDATE' ? nextDistance + ' mi' : 'the deletion'} and confirmed the change on the other node.`,
       );
-      return { txId, sourceNode, waited, operation: op, updatedTrip, status: 'COMMITTED' };
-    } catch (err) {
+      return { txId, sourceNode, waited, operation: op, beforeDistance: current.trip_distance, updatedTrip, status: 'COMMITTED' };
+    } catch (error) {
       await conn.rollback();
-      throw err;
+      throw error;
     } finally {
-      conn.release();
       rowLockManager.releaseAll(txId);
     }
   };
 
+  await ownerPool.execute(
+    `INSERT INTO taxi_trips (trip_id, tpep_pickup_datetime, tpep_dropoff_datetime,
+      PULocationID, DOLocationID, trip_distance) VALUES (${ID_PARAM}, ?, ?, 1, 2, 4.50)`,
+    [tripId, day + ' 10:00:00', day + ' 10:15:00'],
+  );
   try {
-    const transactions = await Promise.all([
-      lockedWrite('T1', 'node1', fragment, 1.0, 0, 'UPDATE'),
-      lockedWrite('T2', fragment, 'node1', 2.0, 20, writeOperation),
-    ]);
+    await waitForReplica(centralPool, tripId, '4.50');
+    steps.push(`Trip ${tripId} started at 4.50 mi on Node 1 and Node ${fragment.slice(-1)}.`);
 
-    const consistency = await verifyTripConsistency(tripId, fragment);
-    steps.push(
-      `Consistency check: Node 1=${consistency.centralRow?.trip_distance ?? 'DELETED'}, Node ${fragment.slice(-1)}=${consistency.fragmentRow?.trip_distance ?? 'DELETED'}.`,
+    const transactions = await withSession('node1', (central) =>
+      withSession(fragment, async (owner) => {
+        // Both SQL transactions are open before the writers request the app's lock.
+        for (const conn of [central, owner]) {
+          await conn.query(ISOLATION_SQL[isolationLevel]);
+          await conn.beginTransaction();
+        }
+        steps.push(`Both write transactions opened at ${isolationLevel}.`);
+
+        const results = await Promise.allSettled([
+          lockedWrite('T1', central, 'node1', 'UPDATE', '4.50', firstDistance),
+          lockedWrite('T2', owner, fragment, writeOperation, firstDistance, finalDistance),
+        ]);
+        for (const result of results) {
+          if (result.status === 'rejected') throw result.reason;
+        }
+        return results.map((result) => result.value);
+      }),
     );
 
+    const consistency = await verifyTripConsistency(tripId, fragment);
+    if (!transactions[1].waited || !consistency.isConsistent ||
+        (consistency.centralRow?.trip_distance ?? null) !== finalDistance ||
+        (consistency.fragmentRow?.trip_distance ?? null) !== finalDistance) {
+      throw new ExperimentError(`Case 3 did not confirm the expected result for trip ${tripId}.`);
+    }
+    steps.push(finalDistance === null
+      ? 'The trip is absent from both copies.'
+      : `Both copies finished at ${finalDistance} mi.`);
     return {
       caseNumber: 3,
       id: tripId,
@@ -175,8 +175,12 @@ export async function runCase3ConcurrentWrites({
       steps,
     };
   } finally {
-    await getNodePool(fragment).execute(`DELETE FROM taxi_trips WHERE trip_id = ${ID_PARAM}`, [tripId]);
-    await getNodePool('node1').execute(`DELETE FROM taxi_trips WHERE trip_id = ${ID_PARAM}`, [tripId]);
-    steps.push('The temporary trip was removed from the fragment and Node 1.');
+    try {
+      await ownerPool.execute(`DELETE FROM taxi_trips WHERE trip_id = ${ID_PARAM}`, [tripId]);
+      await waitForReplica(centralPool, tripId, null);
+      steps.push('The temporary trip was removed from the fragment and Node 1.');
+    } catch (error) {
+      throw new ExperimentError(`Could not confirm cleanup of demo trip ${tripId} on ${fragment} and Node 1.`, { cause: error });
+    }
   }
 }

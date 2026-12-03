@@ -24,8 +24,7 @@ export async function upsertTripOnConnection(conn, trip) {
 }
 
 export async function replicateTripWrite({ targetNode, operation, trip }) {
-  // BUG in Commit 06: Always writes directly to targetNode even when native MySQL binlog
-  // replication is already streaming Node 2/3 -> Node 1 (can race with binlog replay).
+  // Use this for the Node 1 → fragment direction. Fragment changes reach Node 1 through MySQL.
   const conn = await getNodePool(targetNode).getConnection();
   try {
     await conn.beginTransaction();
