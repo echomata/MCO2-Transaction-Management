@@ -1,6 +1,11 @@
 import mysql from 'mysql2/promise';
 
 const pools = new Map();
+const nodeOnline = {
+  node1: true,
+  node2: true,
+  node3: true,
+};
 
 export function buildNodeConfig(nodeNum) {
   const prefix = `MYSQL_NODE${nodeNum}_`;
@@ -40,4 +45,21 @@ export function getNodePool(nodeId) {
     );
   }
   return pools.get(nodeId);
+}
+
+export function isNodeOnline(nodeId) {
+  return Boolean(nodeOnline[nodeId]);
+}
+
+export function setNodeOnline(nodeId, online) {
+  nodeOnline[nodeId] = Boolean(online);
+}
+
+export function getNodeStatuses() {
+  return { ...nodeOnline };
+}
+
+export async function closeAllPools() {
+  await Promise.all([...pools.values()].map((pool) => pool.end()));
+  pools.clear();
 }

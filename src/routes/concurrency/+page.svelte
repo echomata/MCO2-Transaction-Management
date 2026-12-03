@@ -24,7 +24,10 @@
 <svelte:head><title>Concurrency cases · Trip Ledger</title></svelte:head>
 
 <main class="experiments">
-  <a href="/">← Trip Browser</a>
+  <div class="nav-links">
+    <a href="/">← Trip Browser</a>
+    <a href="/recovery">Recovery cases →</a>
+  </div>
   <h1>Concurrency cases</h1>
   <p>Run overlapping MySQL transactions at READ COMMITTED. Cases 2 and 3 create and remove their own test trips.</p>
   <form method="POST" use:enhance={({ formData }) => {
@@ -67,6 +70,7 @@
 
 <style>
   .experiments { max-width: 800px; margin: 5vh auto; padding: 1.5rem; }
+  .nav-links { display: flex; gap: 1.25rem; }
   a { text-decoration: underline; }
   form { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; margin: 2rem 0; }
   label { display: grid; gap: .5rem; font-weight: 600; }
