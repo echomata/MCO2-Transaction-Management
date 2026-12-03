@@ -6,6 +6,7 @@
     "replication": "node --env-file-if-exists=.env database/scripts/replication.js",
     "test": "node --env-file-if-exists=.env --test",
     "test:concurrency": "node --env-file-if-exists=.env --test tests/concurrency-read.integration.js tests/concurrency-write.integration.js",
+    "test:recovery": "node --env-file-if-exists=.env --test tests/recovery/failure-recovery.integration.js",
     "test:ui": "playwright test",
     "test:replication": "node --env-file-if-exists=.env --test tests/replication.integration.js",
     "dev": "node --env-file-if-exists=.env node_modules/vite/bin/vite.js dev",

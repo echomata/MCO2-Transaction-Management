@@ -71,6 +71,12 @@ Run the live evaluation from the project root with the three CCS connections con
 npm.cmd run test:concurrency | Tee-Object -FilePath concurrency-results.txt
 ```
 
+### Failure and recovery tests
+
+Run `npm.cmd run test:recovery` with the MySQL connections configured in `.env`. The suite runs cases 1 and 2 as a pair and cases 3 and 4 as a pair, three times each. It seeds its own trips, checks the destination before and after replay, and verifies that replay clears the pending entry. It also checks whether the log is stored in MySQL.
+
+The suite can exercise the current in-memory queue in its own process. When using a MySQL-backed queue, run only against a dedicated test cluster and set `MCO2_RECOVERY_TEST_ISOLATED=1`. Recovery replays a destination's entire pending queue.
+
 ### Browser tests
 
 Install Chromium once after installing the project dependencies, then run the browser suite.
