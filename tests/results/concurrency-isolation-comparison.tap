@@ -1,0 +1,262 @@
+TAP version 13
+# Subtest: Read/write isolation, READ UNCOMMITTED, run 1, node2
+ok 1 - Read/write isolation, READ UNCOMMITTED, run 1, node2
+  ---
+  duration_ms: 138.8287
+  type: 'test'
+  ...
+# Trip 7989313084958269756: expected 5.50 during write and 5.50 after commit in the same reader transaction.
+# Observed 5.50 (1.3 ms) during write, 5.50 after commit, and 5.50 in a fresh transaction. Node 1: 4.50 before commit, 5.50 after replication.
+# Subtest: Application Case 3, READ UNCOMMITTED, run 1, node2
+ok 2 - Application Case 3, READ UNCOMMITTED, run 1, node2
+  ---
+  duration_ms: 327.9304
+  type: 'test'
+  ...
+# Trip 7700963171695018754; expected both copies at 7.50 mi and the second writer to wait. Runner duration 222 ms.
+# Trip 7700963171695018754 started at 4.50 mi on Node 1 and Node 2.
+# Both write transactions opened at READ UNCOMMITTED.
+# node1 got the trip lock and read 4.50 mi. It committed 5.50 mi and confirmed the change on the other node.
+# node2 waited for the trip lock, then read 5.50 mi. It committed 7.50 mi and confirmed the change on the other node.
+# Both copies finished at 7.50 mi.
+# The temporary trip was removed from the fragment and Node 1.
+# Subtest: Read/write isolation, READ UNCOMMITTED, run 2, node3
+ok 3 - Read/write isolation, READ UNCOMMITTED, run 2, node3
+  ---
+  duration_ms: 220.9969
+  type: 'test'
+  ...
+# Trip 5884978483971112318: expected 5.50 during write and 5.50 after commit in the same reader transaction.
+# Observed 5.50 (0.6 ms) during write, 5.50 after commit, and 5.50 in a fresh transaction. Node 1: 4.50 before commit, 5.50 after replication.
+# Subtest: Application Case 3, READ UNCOMMITTED, run 2, node3
+ok 4 - Application Case 3, READ UNCOMMITTED, run 2, node3
+  ---
+  duration_ms: 332.7377
+  type: 'test'
+  ...
+# Trip 8253189197807424067; expected both copies at 7.50 mi and the second writer to wait. Runner duration 223 ms.
+# Trip 8253189197807424067 started at 4.50 mi on Node 1 and Node 3.
+# Both write transactions opened at READ UNCOMMITTED.
+# node1 got the trip lock and read 4.50 mi. It committed 5.50 mi and confirmed the change on the other node.
+# node3 waited for the trip lock, then read 5.50 mi. It committed 7.50 mi and confirmed the change on the other node.
+# Both copies finished at 7.50 mi.
+# The temporary trip was removed from the fragment and Node 1.
+# Subtest: Read/write isolation, READ UNCOMMITTED, run 3, node2
+ok 5 - Read/write isolation, READ UNCOMMITTED, run 3, node2
+  ---
+  duration_ms: 220.4259
+  type: 'test'
+  ...
+# Trip 7379839209567607807: expected 5.50 during write and 5.50 after commit in the same reader transaction.
+# Observed 5.50 (0.5 ms) during write, 5.50 after commit, and 5.50 in a fresh transaction. Node 1: 4.50 before commit, 5.50 after replication.
+# Subtest: Application Case 3, READ UNCOMMITTED, run 3, node2
+ok 6 - Application Case 3, READ UNCOMMITTED, run 3, node2
+  ---
+  duration_ms: 237.5619
+  type: 'test'
+  ...
+# Trip 7868457699038341406; expected both copies at 7.50 mi and the second writer to wait. Runner duration 129 ms.
+# Trip 7868457699038341406 started at 4.50 mi on Node 1 and Node 2.
+# Both write transactions opened at READ UNCOMMITTED.
+# node1 got the trip lock and read 4.50 mi. It committed 5.50 mi and confirmed the change on the other node.
+# node2 waited for the trip lock, then read 5.50 mi. It committed 7.50 mi and confirmed the change on the other node.
+# Both copies finished at 7.50 mi.
+# The temporary trip was removed from the fragment and Node 1.
+# Subtest: Read/write isolation, READ COMMITTED, run 1, node2
+ok 7 - Read/write isolation, READ COMMITTED, run 1, node2
+  ---
+  duration_ms: 221.9401
+  type: 'test'
+  ...
+# Trip 7267660644765882768: expected 4.50 during write and 5.50 after commit in the same reader transaction.
+# Observed 4.50 (0.5 ms) during write, 5.50 after commit, and 5.50 in a fresh transaction. Node 1: 4.50 before commit, 5.50 after replication.
+# Subtest: Application Case 3, READ COMMITTED, run 1, node2
+ok 8 - Application Case 3, READ COMMITTED, run 1, node2
+  ---
+  duration_ms: 332.1999
+  type: 'test'
+  ...
+# Trip 9190587927676029514; expected both copies at 7.50 mi and the second writer to wait. Runner duration 222 ms.
+# Trip 9190587927676029514 started at 4.50 mi on Node 1 and Node 2.
+# Both write transactions opened at READ COMMITTED.
+# node1 got the trip lock and read 4.50 mi. It committed 5.50 mi and confirmed the change on the other node.
+# node2 waited for the trip lock, then read 5.50 mi. It committed 7.50 mi and confirmed the change on the other node.
+# Both copies finished at 7.50 mi.
+# The temporary trip was removed from the fragment and Node 1.
+# Subtest: Read/write isolation, READ COMMITTED, run 2, node3
+ok 9 - Read/write isolation, READ COMMITTED, run 2, node3
+  ---
+  duration_ms: 331.2251
+  type: 'test'
+  ...
+# Trip 5965097314822828884: expected 4.50 during write and 5.50 after commit in the same reader transaction.
+# Observed 4.50 (0.5 ms) during write, 5.50 after commit, and 5.50 in a fresh transaction. Node 1: 4.50 before commit, 5.50 after replication.
+# Subtest: Application Case 3, READ COMMITTED, run 2, node3
+ok 10 - Application Case 3, READ COMMITTED, run 2, node3
+  ---
+  duration_ms: 331.8906
+  type: 'test'
+  ...
+# Trip 8973942902651837203; expected both copies at 7.50 mi and the second writer to wait. Runner duration 221 ms.
+# Trip 8973942902651837203 started at 4.50 mi on Node 1 and Node 3.
+# Both write transactions opened at READ COMMITTED.
+# node1 got the trip lock and read 4.50 mi. It committed 5.50 mi and confirmed the change on the other node.
+# node3 waited for the trip lock, then read 5.50 mi. It committed 7.50 mi and confirmed the change on the other node.
+# Both copies finished at 7.50 mi.
+# The temporary trip was removed from the fragment and Node 1.
+# Subtest: Read/write isolation, READ COMMITTED, run 3, node2
+ok 11 - Read/write isolation, READ COMMITTED, run 3, node2
+  ---
+  duration_ms: 219.9415
+  type: 'test'
+  ...
+# Trip 8324906333177391151: expected 4.50 during write and 5.50 after commit in the same reader transaction.
+# Observed 4.50 (0.5 ms) during write, 5.50 after commit, and 5.50 in a fresh transaction. Node 1: 4.50 before commit, 5.50 after replication.
+# Subtest: Application Case 3, READ COMMITTED, run 3, node2
+ok 12 - Application Case 3, READ COMMITTED, run 3, node2
+  ---
+  duration_ms: 331.4903
+  type: 'test'
+  ...
+# Trip 6604123990323419240; expected both copies at 7.50 mi and the second writer to wait. Runner duration 222 ms.
+# Trip 6604123990323419240 started at 4.50 mi on Node 1 and Node 2.
+# Both write transactions opened at READ COMMITTED.
+# node1 got the trip lock and read 4.50 mi. It committed 5.50 mi and confirmed the change on the other node.
+# node2 waited for the trip lock, then read 5.50 mi. It committed 7.50 mi and confirmed the change on the other node.
+# Both copies finished at 7.50 mi.
+# The temporary trip was removed from the fragment and Node 1.
+# Subtest: Read/write isolation, REPEATABLE READ, run 1, node2
+ok 13 - Read/write isolation, REPEATABLE READ, run 1, node2
+  ---
+  duration_ms: 222.8381
+  type: 'test'
+  ...
+# Trip 5870570290998936878: expected 4.50 during write and 4.50 after commit in the same reader transaction.
+# Observed 4.50 (0.4 ms) during write, 4.50 after commit, and 5.50 in a fresh transaction. Node 1: 4.50 before commit, 5.50 after replication.
+# Subtest: Application Case 3, REPEATABLE READ, run 1, node2
+ok 14 - Application Case 3, REPEATABLE READ, run 1, node2
+  ---
+  duration_ms: 333.7653
+  type: 'test'
+  ...
+# Trip 5224992377090253515; expected both copies at 7.50 mi and the second writer to wait. Runner duration 223 ms.
+# Trip 5224992377090253515 started at 4.50 mi on Node 1 and Node 2.
+# Both write transactions opened at REPEATABLE READ.
+# node1 got the trip lock and read 4.50 mi. It committed 5.50 mi and confirmed the change on the other node.
+# node2 waited for the trip lock, then read 5.50 mi. It committed 7.50 mi and confirmed the change on the other node.
+# Both copies finished at 7.50 mi.
+# The temporary trip was removed from the fragment and Node 1.
+# Subtest: Read/write isolation, REPEATABLE READ, run 2, node3
+ok 15 - Read/write isolation, REPEATABLE READ, run 2, node3
+  ---
+  duration_ms: 221.0809
+  type: 'test'
+  ...
+# Trip 8273153244441228622: expected 4.50 during write and 4.50 after commit in the same reader transaction.
+# Observed 4.50 (0.4 ms) during write, 4.50 after commit, and 5.50 in a fresh transaction. Node 1: 4.50 before commit, 5.50 after replication.
+# Subtest: Application Case 3, REPEATABLE READ, run 2, node3
+ok 16 - Application Case 3, REPEATABLE READ, run 2, node3
+  ---
+  duration_ms: 344.5325
+  type: 'test'
+  ...
+# Trip 6898619830325808970; expected both copies at 7.50 mi and the second writer to wait. Runner duration 235 ms.
+# Trip 6898619830325808970 started at 4.50 mi on Node 1 and Node 3.
+# Both write transactions opened at REPEATABLE READ.
+# node1 got the trip lock and read 4.50 mi. It committed 5.50 mi and confirmed the change on the other node.
+# node3 waited for the trip lock, then read 5.50 mi. It committed 7.50 mi and confirmed the change on the other node.
+# Both copies finished at 7.50 mi.
+# The temporary trip was removed from the fragment and Node 1.
+# Subtest: Read/write isolation, REPEATABLE READ, run 3, node2
+ok 17 - Read/write isolation, REPEATABLE READ, run 3, node2
+  ---
+  duration_ms: 220.4265
+  type: 'test'
+  ...
+# Trip 8645886992838962350: expected 4.50 during write and 4.50 after commit in the same reader transaction.
+# Observed 4.50 (0.3 ms) during write, 4.50 after commit, and 5.50 in a fresh transaction. Node 1: 4.50 before commit, 5.50 after replication.
+# Subtest: Application Case 3, REPEATABLE READ, run 3, node2
+ok 18 - Application Case 3, REPEATABLE READ, run 3, node2
+  ---
+  duration_ms: 347.2543
+  type: 'test'
+  ...
+# Trip 4757982790442760141; expected both copies at 7.50 mi and the second writer to wait. Runner duration 236 ms.
+# Trip 4757982790442760141 started at 4.50 mi on Node 1 and Node 2.
+# Both write transactions opened at REPEATABLE READ.
+# node1 got the trip lock and read 4.50 mi. It committed 5.50 mi and confirmed the change on the other node.
+# node2 waited for the trip lock, then read 5.50 mi. It committed 7.50 mi and confirmed the change on the other node.
+# Both copies finished at 7.50 mi.
+# The temporary trip was removed from the fragment and Node 1.
+# Subtest: Read/write isolation, SERIALIZABLE, run 1, node2
+ok 19 - Read/write isolation, SERIALIZABLE, run 1, node2
+  ---
+  duration_ms: 1228.2095
+  type: 'test'
+  ...
+# Trip 6903688020972101190: expected ER_LOCK_WAIT_TIMEOUT during write and 5.50 after commit in the same reader transaction.
+# Observed ER_LOCK_WAIT_TIMEOUT (1003.5 ms) during write, 5.50 after commit, and 5.50 in a fresh transaction. Node 1: 4.50 before commit, 5.50 after replication.
+# Subtest: Application Case 3, SERIALIZABLE, run 1, node2
+ok 20 - Application Case 3, SERIALIZABLE, run 1, node2
+  ---
+  duration_ms: 341.583
+  type: 'test'
+  ...
+# Trip 6967653522798348194; expected both copies at 7.50 mi and the second writer to wait. Runner duration 233 ms.
+# Trip 6967653522798348194 started at 4.50 mi on Node 1 and Node 2.
+# Both write transactions opened at SERIALIZABLE.
+# node1 got the trip lock and read 4.50 mi. It committed 5.50 mi and confirmed the change on the other node.
+# node2 waited for the trip lock, then read 5.50 mi. It committed 7.50 mi and confirmed the change on the other node.
+# Both copies finished at 7.50 mi.
+# The temporary trip was removed from the fragment and Node 1.
+# Subtest: Read/write isolation, SERIALIZABLE, run 2, node3
+ok 21 - Read/write isolation, SERIALIZABLE, run 2, node3
+  ---
+  duration_ms: 1240.3661
+  type: 'test'
+  ...
+# Trip 7011531228696911825: expected ER_LOCK_WAIT_TIMEOUT during write and 5.50 after commit in the same reader transaction.
+# Observed ER_LOCK_WAIT_TIMEOUT (1011.9 ms) during write, 5.50 after commit, and 5.50 in a fresh transaction. Node 1: 4.50 before commit, 5.50 after replication.
+# Subtest: Application Case 3, SERIALIZABLE, run 2, node3
+ok 22 - Application Case 3, SERIALIZABLE, run 2, node3
+  ---
+  duration_ms: 341.2436
+  type: 'test'
+  ...
+# Trip 8028835571862069650; expected both copies at 7.50 mi and the second writer to wait. Runner duration 234 ms.
+# Trip 8028835571862069650 started at 4.50 mi on Node 1 and Node 3.
+# Both write transactions opened at SERIALIZABLE.
+# node1 got the trip lock and read 4.50 mi. It committed 5.50 mi and confirmed the change on the other node.
+# node3 waited for the trip lock, then read 5.50 mi. It committed 7.50 mi and confirmed the change on the other node.
+# Both copies finished at 7.50 mi.
+# The temporary trip was removed from the fragment and Node 1.
+# Subtest: Read/write isolation, SERIALIZABLE, run 3, node2
+ok 23 - Read/write isolation, SERIALIZABLE, run 3, node2
+  ---
+  duration_ms: 1235.3043
+  type: 'test'
+  ...
+# Trip 7435981026712536092: expected ER_LOCK_WAIT_TIMEOUT during write and 5.50 after commit in the same reader transaction.
+# Observed ER_LOCK_WAIT_TIMEOUT (1010.5 ms) during write, 5.50 after commit, and 5.50 in a fresh transaction. Node 1: 4.50 before commit, 5.50 after replication.
+# Subtest: Application Case 3, SERIALIZABLE, run 3, node2
+ok 24 - Application Case 3, SERIALIZABLE, run 3, node2
+  ---
+  duration_ms: 346.5222
+  type: 'test'
+  ...
+# Trip 5549693338175201113; expected both copies at 7.50 mi and the second writer to wait. Runner duration 237 ms.
+# Trip 5549693338175201113 started at 4.50 mi on Node 1 and Node 2.
+# Both write transactions opened at SERIALIZABLE.
+# node1 got the trip lock and read 4.50 mi. It committed 5.50 mi and confirmed the change on the other node.
+# node2 waited for the trip lock, then read 5.50 mi. It committed 7.50 mi and confirmed the change on the other node.
+# Both copies finished at 7.50 mi.
+# The temporary trip was removed from the fragment and Node 1.
+1..24
+# tests 24
+# suites 0
+# pass 24
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 9813.8389
