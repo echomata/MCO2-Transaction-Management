@@ -23,7 +23,20 @@ test('searches trips and keeps the filter on the next page', async ({ page }) =>
 });
 
 test('distinguishes an empty search from an invalid page', async ({ page }) => {
-  await page.getByRole('spinbutton', { name: 'Drop-off location ID', exact: true }).fill('999');
+  const startHydration = Promise.withResolvers();
+  await page.route('**/@sveltejs/kit/src/runtime/client/entry.js', async (route) => {
+    await startHydration.promise;
+    await route.continue();
+  });
+  const dropoff = page.getByRole('spinbutton', { name: 'Drop-off location ID', exact: true });
+  try {
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await dropoff.fill('999');
+  } finally {
+    startHydration.resolve();
+  }
+  await page.waitForLoadState('networkidle');
+  await expect(dropoff).toHaveValue('999');
   await page.getByRole('button', { name: 'Search' }).click();
   await expect(page.getByRole('heading', { name: 'No trips found' })).toBeVisible();
   await page.goto('/?page=0');

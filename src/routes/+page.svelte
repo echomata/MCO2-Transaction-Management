@@ -253,50 +253,53 @@
           </span>
         </div>
         <form class="filters" method="GET" action="/" onsubmit={() => (searching = true)}>
-          <div class="filter-field">
-            <label for="from">Pickup date from</label><input
-              id="from"
-              name="from"
-              type="date"
-              min="1000-01-01"
-              max="9999-12-30"
-              value={data.filters.from}
-            />
-          </div>
-          <div class="filter-field">
-            <label for="to">Pickup date to</label><input
-              id="to"
-              name="to"
-              type="date"
-              min="1000-01-01"
-              max="9999-12-30"
-              value={data.filters.to}
-            />
-          </div>
-          <div class="filter-field">
-            <label for="pickup">Pickup location ID</label><input
-              id="pickup"
-              name="pickup"
-              type="number"
-              min="1"
-              max="2147483647"
-              step="1"
-              placeholder="e.g. 229"
-              value={data.filters.pickup}
-            />
-          </div>
-          <div class="filter-field">
-            <label for="dropoff">Drop-off location ID</label><input
-              id="dropoff"
-              name="dropoff"
-              type="number"
-              min="1"
-              max="2147483647"
-              step="1"
-              placeholder="e.g. 237"
-              value={data.filters.dropoff}
-            />
-          </div>
+          <!-- Keep edits made before hydration and reset fields when the applied filters change. -->
+          {#key JSON.stringify(data.filters)}
+            <div class="filter-field">
+              <label for="from">Pickup date from</label><input
+                id="from"
+                name="from"
+                type="date"
+                min="1000-01-01"
+                max="9999-12-30"
+                defaultValue={data.filters.from}
+              />
+            </div>
+            <div class="filter-field">
+              <label for="to">Pickup date to</label><input
+                id="to"
+                name="to"
+                type="date"
+                min="1000-01-01"
+                max="9999-12-30"
+                defaultValue={data.filters.to}
+              />
+            </div>
+            <div class="filter-field">
+              <label for="pickup">Pickup location ID</label><input
+                id="pickup"
+                name="pickup"
+                type="number"
+                min="1"
+                max="2147483647"
+                step="1"
+                placeholder="e.g. 229"
+                defaultValue={data.filters.pickup}
+              />
+            </div>
+            <div class="filter-field">
+              <label for="dropoff">Drop-off location ID</label><input
+                id="dropoff"
+                name="dropoff"
+                type="number"
+                min="1"
+                max="2147483647"
+                step="1"
+                placeholder="e.g. 237"
+                defaultValue={data.filters.dropoff}
+              />
+            </div>
+          {/key}
           <button class="search-button" type="submit" disabled={searching}>
             <Icon name="search" size={17} />{searching ? 'Searching…' : 'Search'}
           </button>
