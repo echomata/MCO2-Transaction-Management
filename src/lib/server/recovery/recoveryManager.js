@@ -78,7 +78,7 @@ async function replayPendingLog(logHostNode, targetNode, record, steps) {
   }
 
   for (const entry of pending) {
-    await markReplicationLogApplied(logHostNode, entry.lsn);
+    await markReplicationLogApplied(logHostNode, entry);
   }
 
   return { replayedCount: pending.length, lastTrip, storageMode };

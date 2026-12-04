@@ -12,7 +12,8 @@ CREATE TABLE IF NOT EXISTS `replication_log` (
   `status` enum('PENDING','APPLIED','FAILED') NOT NULL DEFAULT 'PENDING',
   `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   `applied_at` datetime(6) DEFAULT NULL,
-  PRIMARY KEY (`lsn`),
-  KEY `idx_rep_target_status_lsn` (`target_node`, `status`, `lsn`),
-  KEY `idx_rep_trip_id` (`trip_id`)
+  -- Each source assigns its own LSNs, and Node 1 receives logs from both fragments.
+  PRIMARY KEY (`lsn`, `source_node`),
+  UNIQUE KEY `uq_rep_source_target_trip` (`source_node`, `target_node`, `trip_id`),
+  KEY `idx_rep_target_status_lsn` (`source_node`, `target_node`, `status`, `lsn`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

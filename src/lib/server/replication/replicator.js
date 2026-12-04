@@ -110,29 +110,33 @@ export async function getPendingReplicationLogs(logHostNode, targetNode, order =
     const [rows] = await getNodePool(logHostNode).execute(
       `SELECT lsn, tx_id, source_node, target_node, operation, trip_id, payload_json
        FROM replication_log
-       WHERE target_node = ? AND status = 'PENDING'
+       WHERE source_node = ? AND target_node = ? AND status = 'PENDING'
        ORDER BY lsn ${safeOrder}`,
-      [targetNode],
+      [logHostNode, targetNode],
     );
     return { entries: rows, storageMode: 'mysql' };
   } catch (err) {
     if (!isMissingLogTableError(err)) throw err;
     const entries = memoryReplicationLog[logHostNode]
-      .filter((row) => row.target_node === targetNode && row.status === 'PENDING')
+      .filter((row) => row.source_node === logHostNode && row.target_node === targetNode && row.status === 'PENDING')
       .sort((a, b) => (safeOrder === 'DESC' ? b.lsn - a.lsn : a.lsn - b.lsn));
     return { entries, storageMode: 'memory_fallback' };
   }
 }
 
-export async function markReplicationLogApplied(logHostNode, lsn) {
+export async function markReplicationLogApplied(logHostNode, { lsn, source_node: sourceNode }) {
   try {
     await getNodePool(logHostNode).execute(
-      `UPDATE replication_log SET status = 'APPLIED', applied_at = NOW() WHERE lsn = ?`,
-      [lsn],
+      `UPDATE replication_log
+       SET status = 'APPLIED', applied_at = NOW()
+       WHERE lsn = ? AND source_node = ? AND status = 'PENDING'`,
+      [lsn, sourceNode],
     );
   } catch (err) {
     if (!isMissingLogTableError(err)) throw err;
-    const entry = memoryReplicationLog[logHostNode].find((row) => row.lsn === lsn);
+    const entry = memoryReplicationLog[logHostNode].find(
+      (row) => row.lsn === lsn && row.source_node === sourceNode && row.status === 'PENDING',
+    );
     if (entry) {
       entry.status = 'APPLIED';
       entry.applied_at = new Date().toISOString();
