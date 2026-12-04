@@ -73,9 +73,13 @@ npm.cmd run test:concurrency | Tee-Object -FilePath concurrency-results.txt
 
 ### Failure and recovery tests
 
+Install [the recovery write routines](database/schema/03_recovery_local_write.sql) as a MySQL administrator on Nodes 2 and 3 before using Recovery Cases 1 and 2. Run `mysql < 03_recovery_local_write.sql` in batch mode without `--force`, using an admin account that can set `sql_log_bin` for a session. The script replaces any copies from an incomplete install after disabling binary logging for the installation session. The app account needs `EXECUTE` permission on both routines. If you need to grant routine-specific `EXECUTE` privileges on an already-replicating fragment, do it in the same administrative session with binary logging disabled for the grant. Node 1 continues to use the existing replication-log schema and does not need the routines.
+
+In Case 1, the fragment commits a synthetic trip change and its recovery-log entry together in a transaction exempt from native replication. Case 2 replays that entry into Node 1, then acknowledges it on the fragment. Older queued entries still use their original acknowledgment path. Normal MySQL replication stays online throughout.
+
 Run `npm.cmd run test:recovery` with the MySQL connections configured in `.env`. The suite runs cases 1 and 2 as a pair and cases 3 and 4 as a pair, three times each. It seeds its own trips, checks the destination before and after replay, and verifies that replay clears the pending entry. It also checks whether the log is stored in MySQL.
 
-The suite can exercise the current in-memory queue in its own process. When using a MySQL-backed queue, run only against a dedicated test cluster and set `MCO2_RECOVERY_TEST_ISOLATED=1`. Recovery replays a destination's entire pending queue.
+Run the suite against a dedicated test cluster and set `MCO2_RECOVERY_TEST_ISOLATED=1`. Recovery replays a destination's entire pending queue.
 
 ### Browser tests
 
