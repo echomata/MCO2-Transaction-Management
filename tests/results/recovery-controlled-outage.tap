@@ -1,0 +1,160 @@
+TAP version 13
+# Subtest: Recovery writes are logged in MySQL
+ok 1 - Recovery writes are logged in MySQL
+  ---
+  duration_ms: 19.7956
+  type: 'test'
+  ...
+# Subtest: Recovery case 1, run 1, node2 → node1
+ok 2 - Recovery case 1, run 1, node2 → node1
+  ---
+  duration_ms: 1154.7546
+  type: 'test'
+  ...
+# Lab fault injection: paused the inbound SQL thread for node2 until application replay finishes.
+# Simulated Central Node (node1) crash during Fragment -> Central replication.
+# T1 committed UPDATE for trip 4636891452130563408 (5.25 mi) locally on node2.
+# Replication to offline node1 failed; queued LSN \#3 as PENDING on node2.
+# Concurrent reader T2 was shielded from node1 outage and read 5.25 mi from node2.
+# The pending write is in mysql.
+# node1 stayed at 4.50 mi throughout the pre-replay check.
+# Subtest: Recovery case 2, run 1, node1 recovers
+ok 3 - Recovery case 2, run 1, node1 recovers
+  ---
+  duration_ms: 124.7696
+  type: 'test'
+  ...
+# Central Node (node1) came back online; replaying pending writes from fragments in LSN ASC order.
+# Replayed LSN \#3 (UPDATE) for trip 4636891452130563408 onto node1 (distance=5.25 mi).
+# Central Node recovery applied 1 missed write(s) and marked them APPLIED.
+# node1 changed from 4.50 mi to 5.25 mi after replay; the entry is no longer pending.
+# Resumed native replication for node2.
+# Removed the test trip from the fragment and Node 1.
+# Subtest: Recovery case 3, run 1, node1 → node2
+ok 4 - Recovery case 3, run 1, node1 → node2
+  ---
+  duration_ms: 1248.3792
+  type: 'test'
+  ...
+# Simulated node2 crash during Central -> Fragment replication.
+# T1 committed UPDATE for trip 7664402782351198663 (5.25 mi) locally on node1.
+# Replication to offline node2 failed; queued LSN \#5 as PENDING on node1.
+# Concurrent reader T2 was shielded from node2 outage and read 5.25 mi from node1.
+# The pending write is in mysql.
+# node2 stayed at 4.50 mi throughout the pre-replay check.
+# Subtest: Recovery case 4, run 1, node2 recovers
+ok 5 - Recovery case 4, run 1, node2 recovers
+  ---
+  duration_ms: 111.4379
+  type: 'test'
+  ...
+# node2 came back online; replaying pending writes from node1 in LSN ASC order.
+# Replayed LSN \#5 (UPDATE) for trip 7664402782351198663 onto node2 (distance=5.25 mi).
+# node2 recovery applied 1 missed write(s) and marked them APPLIED.
+# node2 changed from 4.50 mi to 5.25 mi after replay; the entry is no longer pending.
+# Removed the test trip from the fragment and Node 1.
+# Subtest: Recovery case 1, run 2, node3 → node1
+ok 6 - Recovery case 1, run 2, node3 → node1
+  ---
+  duration_ms: 1265.1639
+  type: 'test'
+  ...
+# Lab fault injection: paused the inbound SQL thread for node3 until application replay finishes.
+# Simulated Central Node (node1) crash during Fragment -> Central replication.
+# T1 committed UPDATE for trip 7841426113263925708 (5.25 mi) locally on node3.
+# Replication to offline node1 failed; queued LSN \#2 as PENDING on node3.
+# Concurrent reader T2 was shielded from node1 outage and read 5.25 mi from node3.
+# The pending write is in mysql.
+# node1 stayed at 4.50 mi throughout the pre-replay check.
+# Subtest: Recovery case 2, run 2, node1 recovers
+ok 7 - Recovery case 2, run 2, node1 recovers
+  ---
+  duration_ms: 125.583
+  type: 'test'
+  ...
+# Central Node (node1) came back online; replaying pending writes from fragments in LSN ASC order.
+# Replayed LSN \#2 (UPDATE) for trip 7841426113263925708 onto node1 (distance=5.25 mi).
+# Central Node recovery applied 1 missed write(s) and marked them APPLIED.
+# node1 changed from 4.50 mi to 5.25 mi after replay; the entry is no longer pending.
+# Resumed native replication for node3.
+# Removed the test trip from the fragment and Node 1.
+# Subtest: Recovery case 3, run 2, node1 → node3
+ok 8 - Recovery case 3, run 2, node1 → node3
+  ---
+  duration_ms: 1249.4181
+  type: 'test'
+  ...
+# Simulated node3 crash during Central -> Fragment replication.
+# T1 committed UPDATE for trip 4704205726001018021 (5.25 mi) locally on node1.
+# Concurrent reader T2 was shielded from node3 outage and read 5.25 mi from node1.
+# Replication to offline node3 failed; queued LSN \#6 as PENDING on node1.
+# The pending write is in mysql.
+# node3 stayed at 4.50 mi throughout the pre-replay check.
+# Subtest: Recovery case 4, run 2, node3 recovers
+ok 9 - Recovery case 4, run 2, node3 recovers
+  ---
+  duration_ms: 111.9624
+  type: 'test'
+  ...
+# node3 came back online; replaying pending writes from node1 in LSN ASC order.
+# Replayed LSN \#6 (UPDATE) for trip 4704205726001018021 onto node3 (distance=5.25 mi).
+# node3 recovery applied 1 missed write(s) and marked them APPLIED.
+# node3 changed from 4.50 mi to 5.25 mi after replay; the entry is no longer pending.
+# Removed the test trip from the fragment and Node 1.
+# Subtest: Recovery case 1, run 3, node2 → node1
+ok 10 - Recovery case 1, run 3, node2 → node1
+  ---
+  duration_ms: 1266.3217
+  type: 'test'
+  ...
+# Lab fault injection: paused the inbound SQL thread for node2 until application replay finishes.
+# Simulated Central Node (node1) crash during Fragment -> Central replication.
+# T1 committed UPDATE for trip 8452533137285892241 (5.25 mi) locally on node2.
+# Replication to offline node1 failed; queued LSN \#4 as PENDING on node2.
+# Concurrent reader T2 was shielded from node1 outage and read 5.25 mi from node2.
+# The pending write is in mysql.
+# node1 stayed at 4.50 mi throughout the pre-replay check.
+# Subtest: Recovery case 2, run 3, node1 recovers
+ok 11 - Recovery case 2, run 3, node1 recovers
+  ---
+  duration_ms: 124.8004
+  type: 'test'
+  ...
+# Central Node (node1) came back online; replaying pending writes from fragments in LSN ASC order.
+# Replayed LSN \#4 (UPDATE) for trip 8452533137285892241 onto node1 (distance=5.25 mi).
+# Central Node recovery applied 1 missed write(s) and marked them APPLIED.
+# node1 changed from 4.50 mi to 5.25 mi after replay; the entry is no longer pending.
+# Resumed native replication for node2.
+# Removed the test trip from the fragment and Node 1.
+# Subtest: Recovery case 3, run 3, node1 → node2
+ok 12 - Recovery case 3, run 3, node1 → node2
+  ---
+  duration_ms: 1244.3948
+  type: 'test'
+  ...
+# Simulated node2 crash during Central -> Fragment replication.
+# T1 committed UPDATE for trip 6382454615367903083 (5.25 mi) locally on node1.
+# Replication to offline node2 failed; queued LSN \#7 as PENDING on node1.
+# Concurrent reader T2 was shielded from node2 outage and read 5.25 mi from node1.
+# The pending write is in mysql.
+# node2 stayed at 4.50 mi throughout the pre-replay check.
+# Subtest: Recovery case 4, run 3, node2 recovers
+ok 13 - Recovery case 4, run 3, node2 recovers
+  ---
+  duration_ms: 110.103
+  type: 'test'
+  ...
+# node2 came back online; replaying pending writes from node1 in LSN ASC order.
+# Replayed LSN \#7 (UPDATE) for trip 6382454615367903083 onto node2 (distance=5.25 mi).
+# node2 recovery applied 1 missed write(s) and marked them APPLIED.
+# node2 changed from 4.50 mi to 5.25 mi after replay; the entry is no longer pending.
+# Removed the test trip from the fragment and Node 1.
+1..13
+# tests 13
+# suites 0
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 8296.1116

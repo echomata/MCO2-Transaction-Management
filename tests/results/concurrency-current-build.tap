@@ -1,0 +1,103 @@
+TAP version 13
+# Subtest: Case 1, run 1, node2
+ok 1 - Case 1, run 1, node2
+  ---
+  duration_ms: 20.7209
+  type: 'test'
+  ...
+# Node 1 and Node 2 opened read transactions for trip 2.
+# Node 1 read 4.50 mi. Node 2 read 4.50 mi.
+# Subtest: Case 1, run 2, node3
+ok 2 - Case 1, run 2, node3
+  ---
+  duration_ms: 8.6285
+  type: 'test'
+  ...
+# Node 1 and Node 3 opened read transactions for trip 3.
+# Node 1 read 4.50 mi. Node 3 read 4.50 mi.
+# Subtest: Case 1, run 3, node2
+ok 3 - Case 1, run 3, node2
+  ---
+  duration_ms: 3.9387
+  type: 'test'
+  ...
+# Node 1 and Node 2 opened read transactions for trip 2.
+# Node 1 read 4.50 mi. Node 2 read 4.50 mi.
+# Subtest: Case 2, run 1, node2
+ok 4 - Case 2, run 1, node2
+  ---
+  duration_ms: 341.0055
+  type: 'test'
+  ...
+# Trip 5873029792520518297 started at 4.50 mi on Node 1 and Node 2.
+# Before commit, the writer on Node 2 read its own update of 5.50 mi.
+# While the update was open, Node 1 read 4.50 mi. Node 3 had no copy and its read through Node 2 returned 4.50 mi.
+# After commit and replication, Node 1 read 5.50 mi and Node 2 read 5.50 mi.
+# The temporary trip was removed from the fragment and Node 1.
+# Subtest: Case 2, run 2, node3
+ok 5 - Case 2, run 2, node3
+  ---
+  duration_ms: 235.4929
+  type: 'test'
+  ...
+# Trip 8280764167664079202 started at 4.50 mi on Node 1 and Node 3.
+# Before commit, the writer on Node 3 read its own update of 5.50 mi.
+# While the update was open, Node 1 read 4.50 mi. Node 2 had no copy and its read through Node 3 returned 4.50 mi.
+# After commit and replication, Node 1 read 5.50 mi and Node 3 read 5.50 mi.
+# The temporary trip was removed from the fragment and Node 1.
+# Subtest: Case 2, run 3, node2
+ok 6 - Case 2, run 3, node2
+  ---
+  duration_ms: 236.1242
+  type: 'test'
+  ...
+# Trip 5475399554921989651 started at 4.50 mi on Node 1 and Node 2.
+# Before commit, the writer on Node 2 read its own update of 5.50 mi.
+# While the update was open, Node 1 read 4.50 mi. Node 3 had no copy and its read through Node 2 returned 4.50 mi.
+# After commit and replication, Node 1 read 5.50 mi and Node 2 read 5.50 mi.
+# The temporary trip was removed from the fragment and Node 1.
+# Subtest: Case 3, run 1, node2
+ok 7 - Case 3, run 1, node2
+  ---
+  duration_ms: 160.4476
+  type: 'test'
+  ...
+# Trip 7197021341390631636 started at 4.50 mi on Node 1 and Node 2.
+# Both write transactions opened at READ COMMITTED.
+# node1 got the trip lock and read 4.50 mi. It committed 5.50 mi and confirmed the change on the other node.
+# node2 waited for the trip lock, then read 5.50 mi. It committed 7.50 mi and confirmed the change on the other node.
+# Both copies finished at 7.50 mi.
+# The temporary trip was removed from the fragment and Node 1.
+# Subtest: Case 3, run 2, node3
+ok 8 - Case 3, run 2, node3
+  ---
+  duration_ms: 330.6375
+  type: 'test'
+  ...
+# Trip 6113348997718862964 started at 4.50 mi on Node 1 and Node 3.
+# Both write transactions opened at READ COMMITTED.
+# node1 got the trip lock and read 4.50 mi. It committed 5.50 mi and confirmed the change on the other node.
+# node3 waited for the trip lock, then read 5.50 mi. It committed 7.50 mi and confirmed the change on the other node.
+# Both copies finished at 7.50 mi.
+# The temporary trip was removed from the fragment and Node 1.
+# Subtest: Case 3, run 3, node2
+ok 9 - Case 3, run 3, node2
+  ---
+  duration_ms: 347.7607
+  type: 'test'
+  ...
+# Trip 5770467941566428859 started at 4.50 mi on Node 1 and Node 2.
+# Both write transactions opened at READ COMMITTED.
+# node1 got the trip lock and read 4.50 mi. It committed 5.50 mi and confirmed the change on the other node.
+# node2 waited for the trip lock, then read 5.50 mi. It committed 7.50 mi and confirmed the change on the other node.
+# Both copies finished at 7.50 mi.
+# The temporary trip was removed from the fragment and Node 1.
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1910.867

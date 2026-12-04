@@ -68,41 +68,60 @@ async function readDistance(node, tripId) {
   return rows[0]?.trip_distance ?? null;
 }
 
-async function assertStillWaiting(destination, tripId) {
+async function assertStillWaiting(destination, tripId, expected) {
   const deadline = Date.now() + 1000;
   do {
     const observed = await readDistance(destination, tripId);
-    assert.equal(observed, initialDistance,
-      `${destination} had ${observed} mi before recovery. Expected ${initialDistance} mi until replay.`);
+    assert.equal(observed, expected,
+      `${destination} had ${observed} before recovery. Expected ${expected} until replay.`);
     await delay(100);
   } while (Date.now() < deadline);
 }
 
-function registerPair({ failureCase, runNumber, fragment, source, destination, logHosts }) {
+function registerPair({
+  failureCase, runNumber, fragment, source, destination, logHosts,
+  writeOperation = 'UPDATE', browserFixture = false,
+}) {
   const fixture = {};
+  const expectedBefore = writeOperation === 'INSERT' ? null : initialDistance;
+  const expectedAfter = writeOperation === 'INSERT' ? '4.25' : updatedDistance;
+  const label = browserFixture ? `browser ${writeOperation}, ${fragment}` : `run ${runNumber}`;
 
-  test(`Recovery case ${failureCase}, run ${runNumber}, ${source} → ${destination}`, async (t) => {
-    await seedTrip(fragment, fixture);
+  test(`Recovery case ${failureCase}, ${label}, ${source} → ${destination}`, async (t) => {
+    if (!browserFixture) await seedTrip(fragment, fixture);
     const result = await runFailureRecoverySimulation({
       caseNumber: failureCase,
       targetFragment: fragment,
-      writeOperation: 'UPDATE',
+      writeOperation,
       tripId: fixture.tripId,
     });
     result.steps.forEach((step) => t.diagnostic(step));
 
+    if (browserFixture) fixture.tripId = result.id;
+    assert.ok(fixture.tripId);
     assert.equal(result.id, fixture.tripId);
     assert.equal(result.nodeOnlineAfter[destination], false);
-    assert.equal(await readDistance(source, fixture.tripId), updatedDistance);
+    assert.equal(await readDistance(source, fixture.tripId), expectedAfter);
     const { entries, storageMode } = await getPendingReplicationLogs(source, destination);
     assert.ok(entries.some((entry) => String(entry.trip_id) === fixture.tripId &&
-      entry.operation === 'UPDATE'), 'The source should record the missed UPDATE.');
+      entry.operation === writeOperation), 'The source should record the missed write.');
     t.diagnostic(`The pending write is in ${storageMode}.`);
-    await assertStillWaiting(destination, fixture.tripId);
-    t.diagnostic(`${destination} stayed at ${initialDistance} mi throughout the pre-replay check.`);
+    await assertStillWaiting(destination, fixture.tripId, expectedBefore);
+    t.diagnostic(`${destination} stayed at ${expectedBefore ?? 'no row'} throughout the pre-replay check.`);
+
+    if (failureCase === 1 && runNumber === 1) {
+      await assert.rejects(runFailureRecoverySimulation({
+        caseNumber: 1,
+        targetFragment: fragment,
+        writeOperation,
+        tripId: fixture.tripId,
+      }), { code: 'ER_DUP_ENTRY' });
+      assert.equal(await readDistance(source, fixture.tripId), expectedAfter);
+      t.diagnostic('A duplicate queue entry rolled back the second source update.');
+    }
   });
 
-  test(`Recovery case ${failureCase + 1}, run ${runNumber}, ${destination} recovers`, async (t) => {
+  test(`Recovery case ${failureCase + 1}, ${label}, ${destination} recovers`, async (t) => {
     const { tripId } = fixture;
     assert.ok(tripId, 'The preceding failure case must create a disposable trip.');
     try {
@@ -122,18 +141,24 @@ function registerPair({ failureCase, runNumber, fragment, source, destination, l
       assert.equal(result.id, tripId);
       assert.equal(result.replayedCount, 1);
       assert.equal(result.nodeOnlineAfter[destination], true);
-      assert.equal(await readDistance(source, tripId), updatedDistance);
-      assert.equal(await readDistance(destination, tripId), updatedDistance);
+      assert.equal(await readDistance(source, tripId), expectedAfter);
+      assert.equal(await readDistance(destination, tripId), expectedAfter);
       const remaining = await getPendingReplicationLogs(source, destination);
       assert.ok(remaining.entries.every((entry) => String(entry.trip_id) !== tripId),
         'The recovered trip must be cleared from the pending queue.');
-      assert.equal(beforeReplay, initialDistance,
-        `${destination} already had ${beforeReplay} mi before recovery. Replay did not deliver a missed change.`);
+      assert.equal(beforeReplay, expectedBefore,
+        `${destination} had ${beforeReplay} before recovery. Replay did not deliver the expected missed change.`);
+      t.diagnostic(`${destination} changed from ${beforeReplay ?? 'no row'} to ${expectedAfter} mi after replay; the entry is no longer pending.`);
     } finally {
       await removeTrip(fragment, tripId);
       t.diagnostic('Removed the test trip from the fragment and Node 1.');
     }
   });
+}
+
+for (const writeOperation of ['INSERT', 'UPDATE']) {
+  registerPair({ failureCase: 1, fragment: 'node3', source: 'node3', destination: 'node1',
+    logHosts: ['node2', 'node3'], writeOperation, browserFixture: true });
 }
 
 for (const [index, fragment] of fragments.entries()) {
