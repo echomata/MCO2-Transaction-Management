@@ -149,6 +149,16 @@ function registerPair({
       assert.equal(beforeReplay, expectedBefore,
         `${destination} had ${beforeReplay} before recovery. Replay did not deliver the expected missed change.`);
       t.diagnostic(`${destination} changed from ${beforeReplay ?? 'no row'} to ${expectedAfter} mi after replay; the entry is no longer pending.`);
+
+      if (failureCase === 3 && writeOperation === 'INSERT') {
+        const followUp = {};
+        try {
+          await seedTrip(fragment, followUp);
+          t.diagnostic(`A new write on ${fragment} still reached Node 1 after the replay.`);
+        } finally {
+          if (followUp.tripId) await removeTrip(fragment, followUp.tripId);
+        }
+      }
     } finally {
       await removeTrip(fragment, tripId);
       t.diagnostic('Removed the test trip from the fragment and Node 1.');
@@ -159,6 +169,11 @@ function registerPair({
 for (const writeOperation of ['INSERT', 'UPDATE']) {
   registerPair({ failureCase: 1, fragment: 'node3', source: 'node3', destination: 'node1',
     logHosts: ['node2', 'node3'], writeOperation, browserFixture: true });
+}
+
+for (const fragment of ['node2', 'node3']) {
+  registerPair({ failureCase: 3, fragment, source: 'node1', destination: fragment,
+    logHosts: ['node1'], writeOperation: 'INSERT', browserFixture: true });
 }
 
 for (const [index, fragment] of fragments.entries()) {

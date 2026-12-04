@@ -77,6 +77,8 @@ Install [the recovery write routines](database/schema/03_recovery_local_write.sq
 
 In Case 1, the fragment commits a synthetic trip change and its recovery-log entry together in a transaction exempt from native replication. Case 2 replays that entry into Node 1, then acknowledges it on the fragment. Older queued entries still use their original acknowledgment path. Normal MySQL replication stays online throughout.
 
+For Case 4 after a Case 3 `INSERT`, install [the recovery insert routine](database/schema/04_recovery_replay_insert.sql) on Nodes 2 and 3 with the same batch setup. Grant the app account `EXECUTE` on `replay_recovery_insert` on both fragments. The routine applies the recovered insert locally so the native channel does not send it back to Node 1.
+
 Run `npm.cmd run test:recovery` with the MySQL connections configured in `.env`. The suite runs cases 1 and 2 as a pair and cases 3 and 4 as a pair, three times each. It seeds its own trips, checks the destination before and after replay, and verifies that replay clears the pending entry. It also checks whether the log is stored in MySQL.
 
 Run the suite against a dedicated test cluster and set `MCO2_RECOVERY_TEST_ISOLATED=1`. Recovery replays a destination's entire pending queue.

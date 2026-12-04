@@ -29,7 +29,7 @@ The experiments used three disposable MySQL 8.0.46 instances on one Windows mach
 
 ### Reproducing the checks
 
-Configure `MYSQL_DATABASE=mco2_lab` and `MYSQL_NODE{1,2,3}_HOST=127.0.0.1` in the test process, along with the lab ports and credentials. Apply `database/schema/mco2_distributed_taxi_trips.sql` with `mco2_lab` selected and point the `USE` in `database/schema/02_replication_log.sql` and `database/schema/03_recovery_local_write.sql` at `mco2_lab` when loading them. Install the routines on Nodes 2 and 3. Configure the two native inbound channels on Node 1 before inserting seed trips. Run the commands sequentially against an empty pending queue.
+Configure `MYSQL_DATABASE=mco2_lab` and `MYSQL_NODE{1,2,3}_HOST=127.0.0.1` in the test process, along with the lab ports and credentials. Apply `database/schema/mco2_distributed_taxi_trips.sql` with `mco2_lab` selected and point the `USE` in `database/schema/02_replication_log.sql`, `database/schema/03_recovery_local_write.sql`, and `database/schema/04_recovery_replay_insert.sql` at `mco2_lab` when loading them. Install the routines on Nodes 2 and 3. Configure the two native inbound channels on Node 1 before inserting seed trips. Run the commands sequentially against an empty pending queue.
 
 ```powershell
 $env:MCO2_RECOVERY_TEST_ISOLATED = '1'

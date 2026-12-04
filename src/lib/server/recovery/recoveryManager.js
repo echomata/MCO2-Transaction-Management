@@ -75,7 +75,18 @@ async function replayPendingLog(logHostNode, targetNode, record, steps) {
           : entry.payload_json;
       lastTrip = trip;
 
-      if (entry.operation === 'DELETE') {
+      if (targetNode !== 'node1' && entry.operation === 'INSERT') {
+        await targetConn.commit();
+        try {
+          await targetConn.query('CALL replay_recovery_insert(?, ?)', [targetNode, JSON.stringify(trip)]);
+        } catch (error) {
+          if (error.code === 'ER_SP_DOES_NOT_EXIST' || error.code === 'ER_PROCACCESS_DENIED_ERROR') {
+            throw new Error(`The recovery insert routine is unavailable on ${targetNode}. Install database/schema/04_recovery_replay_insert.sql.`, { cause: error });
+          }
+          throw error;
+        }
+        await targetConn.beginTransaction();
+      } else if (entry.operation === 'DELETE') {
         await targetConn.execute(`DELETE FROM taxi_trips WHERE trip_id = ${ID_PARAM}`, [
           String(trip.trip_id),
         ]);
