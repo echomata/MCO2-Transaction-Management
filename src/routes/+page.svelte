@@ -193,6 +193,7 @@
         <Icon name="trip" /> Trip browser <span class="nav-dot"></span>
       </a>
       <a class="nav-item" href="/concurrency">Concurrency cases</a>
+      <a class="nav-item" href="/recovery">Failure &amp; Recovery</a>
       <button class="nav-item" disabled={!tripDialog} onclick={() => openTrip()}>
         <Icon name="plus" /> New trip
       </button>
@@ -220,11 +221,11 @@
       </section>
 
       {#if notice}<p role="status">{notice}</p>{/if}
-      <section class="overview" aria-label="Current page summary">
+      <section class="overview" aria-labelledby="trip-summary-title">
         <div class="overview-intro">
           <span class="overview-icon"><Icon name="trip" size={23} /></span>
           <div>
-            <strong>A snapshot of your results</strong><span>Calculated from this page only</span>
+            <strong id="trip-summary-title">Trip Summary</strong><span>Calculated from this page only</span>
           </div>
         </div>
         <div class="metric">

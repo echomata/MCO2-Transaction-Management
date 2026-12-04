@@ -906,9 +906,10 @@ a.page-button:hover {
     width: 100%;
     padding: 15px 20px;
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 20px;
+    gap: 8px 16px;
   }
   .brand {
     font-size: 21px;
@@ -923,8 +924,9 @@ a.page-button:hover {
   }
   .sidebar nav {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 4px;
   }
   .nav-item {
     width: auto;
@@ -932,7 +934,7 @@ a.page-button:hover {
     margin: 0;
     font-size: 11px;
   }
-  .nav-item:not(.active) {
+  .sidebar nav button.nav-item {
     display: none;
   }
   .nav-item.active .nav-dot {

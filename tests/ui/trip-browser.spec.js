@@ -45,6 +45,16 @@ test('distinguishes an empty search from an invalid page', async ({ page }) => {
   await expect(page.locator('tbody tr')).toHaveCount(20);
 });
 
+test('shows the page summary and opens recovery directly on a narrow screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  const summary = page.getByRole('region', { name: 'Trip Summary' });
+  await expect(summary.getByText('Calculated from this page only')).toBeVisible();
+
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  await nav.getByRole('link', { name: 'Failure & Recovery' }).click();
+  await expect(page.getByRole('heading', { name: 'Failure & Recovery cases' })).toBeVisible();
+});
+
 test('opens trip details on a narrow screen and starts the next draft with no locations', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page
